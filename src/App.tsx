@@ -187,6 +187,11 @@ export default function App({profile}:{profile:Profile}){
   const [leaveReportAttendance,setLeaveReportAttendance]=useState<Attendance[]>([]);
   const [leaveReportNotes,setLeaveReportNotes]=useState<DailyNote[]>([]);
   const [leaveReportLoading,setLeaveReportLoading]=useState(false);
+  const [myLeaveYear,setMyLeaveYear]=useState(new Date().getFullYear());
+  const [myLeaveMonth,setMyLeaveMonth]=useState("all");
+  const [myLeaveRows,setMyLeaveRows]=useState<Attendance[]>([]);
+  const [myLeaveNotes,setMyLeaveNotes]=useState<DailyNote[]>([]);
+  const [myLeaveLoading,setMyLeaveLoading]=useState(false);
   const [events,setEvents]=useState<Event[]>(cacheSeed?.events||[]);
   const [users,setUsers]=useState<UserProfile[]>(cacheSeed?.users||[]);
   const [backups,setBackups]=useState<BackupRow[]>(cacheSeed?.backups||[]);
@@ -356,6 +361,26 @@ export default function App({profile}:{profile:Profile}){
       .finally(()=>{if(!cancelled)setLeaveReportLoading(false);});
     return ()=>{cancelled=true;};
   },[tab,leaveReportYear,leaveReportMonth,profile.user_id,profile.organization_id,canSeeAll]);
+  useEffect(()=>{
+    if(tab!=="my-leave-history"||profile.role!=="staff"||!profile.employee_id)return;
+    let cancelled=false;
+    const start=myLeaveMonth==="all"?String(myLeaveYear)+"-01-01":String(myLeaveYear)+"-"+String(Number(myLeaveMonth)+1).padStart(2,"0")+"-01";
+    const end=myLeaveMonth==="all"?String(myLeaveYear)+"-12-31":dateKey(new Date(myLeaveYear,Number(myLeaveMonth)+1,0));
+    const from=start<"2026-12-01"?"2026-12-01":start;
+    setMyLeaveLoading(true);setMyLeaveRows([]);setMyLeaveNotes([]);
+    Promise.all([
+      supabase.from("attendance").select("id,employee_id,attendance_date,status,note").eq("employee_id",profile.employee_id).gte("attendance_date",from).lte("attendance_date",end).in("status",["C/L","C/L2","O/L","O/L2","S/L","H/L","LL/2","P1","P2"]).order("attendance_date",{ascending:false}),
+      supabase.from("attendance_daily_notes").select("id,employee_id,note_date,note").eq("employee_id",profile.employee_id).gte("note_date",from).lte("note_date",end)
+    ]).then(([attendanceResult,noteResult])=>{
+      if(cancelled)return;
+      if(attendanceResult.error)throw attendanceResult.error;
+      if(noteResult.error)throw noteResult.error;
+      setMyLeaveRows((attendanceResult.data||[]) as Attendance[]);
+      setMyLeaveNotes((noteResult.data||[]) as DailyNote[]);
+    }).catch(error=>{if(!cancelled)message("My Leave History: "+(error?.message||"Unable to load leave records."),true);})
+      .finally(()=>{if(!cancelled)setMyLeaveLoading(false);});
+    return ()=>{cancelled=true;};
+  },[tab,myLeaveYear,myLeaveMonth,profile.user_id,profile.employee_id,profile.role]);
   useEffect(()=>{try{localStorage.setItem("shovonote:last-tab:"+profile.user_id,tab);localStorage.setItem("shovonote:last-month:"+profile.user_id,dateKey(new Date(year,month.getMonth(),1)));localStorage.setItem("shovonote:expanded-calendar-employee:"+profile.user_id,expandedCalendarEmployee||"");}catch{/* Browser storage may be unavailable; keep the current session working. */}},[tab,year,month.getMonth(),expandedCalendarEmployee,profile.user_id]);
   useEffect(()=>{const now=new Date();const midnight=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1);const timer=window.setTimeout(()=>{const current=today();setSelectedDate(current);const d=new Date(current+"T00:00:00");setMonth(new Date(d.getFullYear(),d.getMonth(),1));},midnight.getTime()-now.getTime()+50);return ()=>window.clearTimeout(timer);},[selectedDate]);
   function shiftSelectedDate(offset:number){const d=new Date(selectedDate+"T00:00:00");d.setDate(d.getDate()+offset);const next=dateKey(d);if(profile.role==="staff"&&next<"2026-12-01")return;setSelectedDate(next);setMonth(new Date(d.getFullYear(),d.getMonth(),1));}
@@ -443,7 +468,7 @@ export default function App({profile}:{profile:Profile}){
     document.addEventListener("wheel",onWheel,{passive:false});
     return()=>document.removeEventListener("wheel",onWheel);
   },[tab]);
-  useEffect(()=>{const allowed=canSeeAll?["month","year","employees","leaves",...(canManage?["leave-approval"]:[]),...(canSeeAll?["leave-report"]:[]),"calendar","overtime","ot-calendar",...(canManage?["access","backups"]:[])]:["mine","leaves","overtime"];if(!allowed.includes(tab))setTab(allowed[0]);},[tab,canSeeAll,canManage]);
+  useEffect(()=>{const allowed=canSeeAll?["month","year","employees","leaves",...(canManage?["leave-approval"]:[]),...(canSeeAll?["leave-report"]:[]),"calendar","overtime","ot-calendar",...(canManage?["access","backups"]:[])]:["mine","leaves","my-leave-history","overtime"];if(!allowed.includes(tab))setTab(allowed[0]);},[tab,canSeeAll,canManage]);
   async function setStatus(employeeId:string,date:string,status:string){
     if(!canManage)return;setBusy(true);
     const old=lookup.get(employeeId+"|"+date);
@@ -780,6 +805,7 @@ export default function App({profile}:{profile:Profile}){
 
   const tabs=[
     ...(canSeeAll?[{id:"month",label:" ",icon:<CalendarDays/>},{id:"year",label:" Calendar",icon:<CalendarCheck/>},{id:"employees",label:"Employee",icon:<Users/>}]:[{id:"mine",label:"My Attendance",icon:<UserRound/>}]),
+    ...(!canSeeAll?[{id:"my-leave-history",label:"My Leave History",icon:<ClipboardList/>}]:[]),
     {id:"overtime",label:"OT ",icon:<Clock/>},
     ...(canSeeAll?[{id:"ot-calendar",label:"OT Calendar",icon:<CalendarDays/>}]:[]),
     {id:"leaves",label:"Leave ",icon:<ClipboardList/>},
@@ -850,6 +876,29 @@ export default function App({profile}:{profile:Profile}){
         </tbody></table></div>}
       </section>}
       {tab==="leave-approval"&&canManage&&<><div className="panel"><h3>Leave Approval · November–December 2026</h3><p className="muted">Only leave and short-leave entries recorded in November and December 2026 are shown here. Verify the physical leave form before approving.</p><div className="approval-summary"><span><b>{approvalWindowRows.filter(a=>a.approval_status==="pending").length}</b> Pending</span><span><b>{approvalWindowRows.filter(a=>a.approval_status==="approved").length}</b> Confirmed</span></div></div><div className="employee-list">{[...approvalWindowRows].sort((a,b)=>{if(a.approval_status!==b.approval_status)return a.approval_status==="pending"?-1:1;return b.attendance_date.localeCompare(a.attendance_date);}).map(a=>{const emp=employeeMap.get(a.employee_id);return <div className="employee-row leave-approval-row" key={a.id}><div><b>{emp?.employee_code||"—"} · {emp?.full_name||"Employee"}</b><small>{a.attendance_date} · {a.attendance_status} · {LABELS[a.attendance_status]||a.attendance_status} · {emp?.department||"—"}</small><span className={"leave-status "+(a.approval_status==="approved"?"approved":"pending")}>{a.approval_status==="approved"?"Confirmed":"Pending — physical form awaited"}</span></div>{a.approval_status==="pending"?<div className="actions"><button className="approve" disabled={busy} onClick={()=>void reviewAttendanceApproval(a.id)}><Check/> Approve</button></div>:<LeaveApprovalMark state="approved"/>}</div>;})}{!approvalWindowRows.length&&<div className="panel muted">No leave entries found for November–December 2026.</div>}</div></>}
+      {tab==="my-leave-history"&&profile.role==="staff"&&<section className="my-leave-history">
+        <div className="panel">
+          <div className="my-leave-heading"><div><h3>My Leave History</h3><p className="muted">All recorded leave dates, including past and current dates. Present days are not included.</p></div>
+            <div className="my-leave-filters">
+              <Field label="Year"><select value={myLeaveYear} onChange={e=>setMyLeaveYear(Number(e.target.value))}>{Array.from({length:10},(_,i)=>new Date().getFullYear()-5+i).map(y=><option key={y} value={y}>{y}</option>)}</select></Field>
+              <Field label="Month"><select value={myLeaveMonth} onChange={e=>setMyLeaveMonth(e.target.value)}><option value="all">All Months</option>{MONTHS.map((m,i)=><option key={m} value={String(i)}>{m}</option>)}</select></Field>
+            </div>
+          </div>
+          <div className="my-leave-count"><b>{myLeaveRows.length}</b><span>Recorded leave date(s)</span></div>
+        </div>
+        {myLeaveLoading?<div className="panel muted">Loading your leave history…</div>:!myLeaveRows.length?<div className="panel muted">No leave records found for the selected period.</div>:
+          <div className="employee-list my-leave-list">{myLeaveRows.map(row=>{
+            const raw=row.note||myLeaveNotes.find(n=>n.employee_id===row.employee_id&&n.note_date===row.attendance_date)?.note||"";
+            const parsed=parseDailyNote(raw);
+            const reason=[parsed.reason,parsed.noteText].filter(Boolean).join(" · ");
+            return <div className="employee-row my-leave-row" key={row.id||row.attendance_date}>
+              <div><b>{formatLeaveDate(row.attendance_date)} · {statusCodeLabel(row.status)}</b>
+                <small>{LABELS[row.status]||row.status} · {reason||"Reason not recorded"}</small></div>
+              <span className={"leave-status "+(row.status==="P1"||row.status==="P2"?"pending":"approved")}>{row.status==="P1"||row.status==="P2"?"Short Leave":"Recorded"}</span>
+            </div>;
+          })}</div>}
+        <div className="panel my-leave-applications"><h3>Leave Applications</h3><LeaveTable leaves={leaves.filter(l=>l.employee_id===profile.employee_id)} employeeMap={employeeMap}/></div>
+      </section>}
       {tab==="leaves"&&<><div className="panel"><h3>{canManage?"Leave  ":"Leave  Submit Date"}</h3>{profile.role==="staff"&&<form onSubmit={submitLeave} className="form-grid"><Field label="Leave Type"><select value={leaveForm.leave_type} onChange={e=>setLeaveForm({...leaveForm,leave_type:e.target.value})}>{["C/L","O/L","S/L","H/L"].map(s=><option key={s} value={s}>{s} · {LABELS[s]}</option>)}</select></Field><Field label="Start "><input type="date" required min={profile.role==="staff"?"2026-12-01":undefined} value={leaveForm.start_date} onChange={e=>setLeaveForm({...leaveForm,start_date:e.target.value})}/></Field><Field label="End "><input type="date" required min={profile.role==="staff"&&leaveForm.start_date<"2026-12-01"?"2026-12-01":leaveForm.start_date} value={leaveForm.end_date} onChange={e=>setLeaveForm({...leaveForm,end_date:e.target.value})}/></Field><Field label="Reason"><input value={leaveForm.reason} onChange={e=>setLeaveForm({...leaveForm,reason:e.target.value})}/></Field><button className="primary" disabled={busy}> Submit Date</button></form>}</div>
         <LeaveTable leaves={canSeeAll?leaves:leaves.filter(l=>l.employee_id===profile.employee_id)} employeeMap={employeeMap} canReview={canManage} onReview={reviewLeave}/></>}
       {tab==="calendar"&&<>{canManage&&<div className="panel"><h3>Leave / Holiday / Weekly Off Add Please</h3><form className="form-grid" onSubmit={saveEvent}><Field label=""><input type="date" required value={eventForm.event_date} onChange={e=>setEventForm({...eventForm,event_date:e.target.value})}/></Field><Field label="Type"><select value={eventForm.event_type} onChange={e=>setEventForm({...eventForm,event_type:e.target.value})}><option value="HOLIDAY">Holiday / Public Leave</option><option value="WEEKLY_OFF">Weekly Off / Weekly Off</option><option value="NOTICE">Other Notice</option></select></Field><Field label="Title"><input required value={eventForm.title} onChange={e=>setEventForm({...eventForm,title:e.target.value})}/></Field><Field label="Description"><input value={eventForm.notes} onChange={e=>setEventForm({...eventForm,notes:e.target.value})}/></Field><button className="primary" disabled={busy}><Plus/> Event Add Please</button></form><p className="muted">Holiday Add When added All Active  to attendance H and Weekly Off Add When added W/O will be marked।</p></div>}<div className="employee-list">{events.map(ev=><div className="employee-row" key={ev.id}><div><b>{ev.event_date} · {ev.title}</b><small>{ev.event_type==="HOLIDAY"?"Holiday":ev.event_type==="WEEKLY_OFF"?"Weekly Off":"Notice"} · {ev.notes||""}</small></div>{canManage&&<button onClick={()=>void deleteEvent(ev.id)}><X/> Delete</button>}</div>)}</div></>}
