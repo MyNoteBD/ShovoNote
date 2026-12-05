@@ -402,6 +402,18 @@ export default function App({profile}:{profile:Profile}){
   },[busy,profile.user_id,employees.length,attendance.length]);
   useEffect(()=>{
     const onWheel=(event:WheelEvent)=>{
+      const target=event.target instanceof Element?event.target:null;
+      const register=target?.closest<HTMLElement>(".register-table-wrap");
+      if(register&&Math.abs(event.deltaY)>0){
+        const maxScroll=register.scrollHeight-register.clientHeight;
+        const atTop=register.scrollTop<=0;
+        const atBottom=register.scrollTop>=maxScroll-1;
+        if(maxScroll>1&&((event.deltaY<0&&atTop)||(event.deltaY>0&&atBottom))){
+          window.scrollBy({top:event.deltaY,left:0,behavior:"auto"});
+          event.preventDefault();
+          return;
+        }
+      }
       if(!event.shiftKey||Math.abs(event.deltaY)<1)return;
       const tables=Array.from(document.querySelectorAll<HTMLElement>(".table-wrap")).filter(el=>el.scrollWidth>el.clientWidth+4&&el.getBoundingClientRect().height>0);
       if(!tables.length)return;
