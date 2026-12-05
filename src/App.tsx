@@ -286,12 +286,19 @@ export default function App({profile}:{profile:Profile}){
     }
     setBusy(!cached);setNotice("");
     const fetchPaged=async<T,>(table:string,select:string,dateColumn:string):Promise<{rows:T[];error:any}>=>{
-      let rows:T[]=[];
-      for(let offset=0;;offset+=1000){
-        const page=await supabase.from(table).select(select).gte(dateColumn,yearFirst).lte(dateColumn,yearLast).order(dateColumn).order("employee_id").range(offset,offset+999);
-        if(page.error)return {rows,error:page.error};
-        const part=(page.data||[]) as T[];rows=rows.concat(part);if(part.length<1000)break;
-      }
+      const getPage=(offset:number)=>supabase.from(table).select(select,{count:"exact"})
+        .gte(dateColumn,yearFirst).lte(dateColumn,yearLast)
+        .order(dateColumn).order("employee_id").range(offset,offset+999);
+      const first=await getPage(0);
+      if(first.error)return {rows:[],error:first.error};
+      const rows=[...((first.data||[]) as T[])];
+      const total=first.count??rows.length;
+      if(total<=1000)return {rows,error:null};
+      const offsets=Array.from({length:Math.ceil(total/1000)-1},(_,i)=>(i+1)*1000);
+      const pages=await Promise.all(offsets.map(getPage));
+      const failed=pages.find(page=>page.error);
+      if(failed?.error)return {rows,error:failed.error};
+      for(const page of pages)rows.push(...((page.data||[]) as T[]));
       return {rows,error:null};
     };
     let tasks;try{tasks=await Promise.all([
