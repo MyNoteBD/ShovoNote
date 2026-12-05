@@ -31,7 +31,7 @@ function readAppCache(userId:string,organizationId:string,year:number,minimumDat
   try{const raw=localStorage.getItem(appCacheKey(userId,organizationId,year));if(!raw)return null;const parsed=JSON.parse(raw) as AppDataCache;if(parsed.version!==1||!Array.isArray(parsed.employees)||!Array.isArray(parsed.attendance))return null;if(!minimumDate)return parsed;return {...parsed,attendance:parsed.attendance.filter(x=>x.attendance_date>=minimumDate),dailyNotes:(parsed.dailyNotes||[]).filter(x=>x.note_date>=minimumDate),overtimeEntries:(parsed.overtimeEntries||[]).filter(x=>x.overtime_date>=minimumDate),leaves:(parsed.leaves||[]).filter(x=>x.start_date>=minimumDate),attendanceLeaveApprovals:[],events:(parsed.events||[]).filter(x=>x.event_date>=minimumDate)};}catch{return null;}
 }
 
-const STATUSES = ["P","P1","P2","A","A2","C/L","C/L2","O/L","O/L2","S/L","H","L/O","W/O","L/L","H/L","OT","LL/2"];
+const STATUSES = ["P","P1","P2","A","A2","C/L","C/L2","O/L","O/L2","S/L","H","L/O","W/O","L/L","H/L","LL/2"];
 const LABELS:Record<string,string> = {P:"Present · 8 Hours",P1:"Present + 1 Hour C/L",P2:"Present + 2 Hours C/L",A:"Absent",A2:"Half-day Absent","C/L":"Casual Leave","C/L2":"Half-day Casual Leave","O/L":"Official Leave","O/L2":"Half-day Official Leave","S/L":"Sick Leave",H:"Holiday","L/O":"Lay Off","W/O":"Weekly Off","L/L":"Compensatory Weekly Off (Friday Work Exchange)","H/L":"Half-day Leave",OT:"Legacy Overtime Code","LL/2":"Legacy Leave Code"};
 const PRESENT_STATUSES = ["P","P1","P2"];
 const HALF_PRESENT_STATUSES = ["C/L2","O/L2","H/L","LL/2"];
@@ -487,7 +487,7 @@ export default function App({profile}:{profile:Profile}){
     if(!status&&old?.id)result=await supabase.from("attendance").delete().eq("id",old.id);
     else if(old?.id)result=await supabase.from("attendance").update({status}).eq("id",old.id);
     else if(status)result=await supabase.from("attendance").upsert({organization_id:profile.organization_id,employee_id:employeeId,attendance_date:date,status,entered_by:profile.user_id},{onConflict:"employee_id,attendance_date"});
-    if(result?.error)message(result.error.message,true);else{message(" Save ");await load();}
+    if(result?.error)message(result.error.message,true);else{message("Attendance saved.");await load();}
     setBusy(false);
   }
   function stageStatus(employeeId:string,date:string,status:string){setDraftStatuses(prev=>({...prev,[employeeId+"|"+date]:status}));}
@@ -511,11 +511,11 @@ export default function App({profile}:{profile:Profile}){
     if(!canManage)return;
     const key=employeeId+"|"+date;
     const employee=employeeMap.get(employeeId);
-    if(noteReason&&!noteSubReason){message("Select a Sub Reason.",true);return;}
+    if(noteReason&&!noteSubReason){message("Please select a sub-reason.",true);return;}
     const selectedSubReason=noteSubReason.trim();
     const reasonText=noteReason?(noteReason+" — "+selectedSubReason+(selectedSubReason.startsWith("Other")&&noteReasonOther.trim()?": "+noteReasonOther.trim():"")):"";
     const meta:DailyNoteMeta={noteText:(draftDailyNotes[key]||"").trim(),reason:reasonText,adjustmentEnabled,leaveDate:adjustmentLeaveDate,dutyDate:adjustmentDutyDate,duration:adjustmentDuration};
-    if(adjustmentEnabled&&(!meta.leaveDate||!meta.dutyDate)){message("Select both Leave Date and Duty Date for the adjustment.",true);return;}
+    if(adjustmentEnabled&&(!meta.leaveDate||!meta.dutyDate)){message("Select both the leave date and the duty date for this adjustment.",true);return;}
     const hasContent=!!(meta.noteText||meta.reason||meta.adjustmentEnabled);
     const note=hasContent?serializeDailyNote(meta,employee?.full_name||noteEditor?.employee||"",employee?.employee_code||""):"";
     const existing=dailyNotes.find(n=>n.employee_id===employeeId&&n.note_date===date);
@@ -552,7 +552,7 @@ export default function App({profile}:{profile:Profile}){
     if(!canManage)return;setBusy(true);const key=employeeId+"|"+date;const existing=overtimeLookup.get(key);const raw=hoursText.trim();let result:any;
     if((!raw||Number(raw)===0)&&existing)result=await supabase.from("overtime_entries").delete().eq("id",existing.id);
     else if(raw){const hours=Number(raw);if(!Number.isFinite(hours)||hours<0||hours>24){message("OT Hours must be between 0 and 24",true);setBusy(false);return;}if(hours===0){message("No OT — existing entry cleared");}else if(existing)result=await supabase.from("overtime_entries").update({hours,entered_by:profile.user_id,updated_at:new Date().toISOString()}).eq("id",existing.id);else result=await supabase.from("overtime_entries").insert({organization_id:profile.organization_id,employee_id:employeeId,overtime_date:date,hours,entered_by:profile.user_id});}
-    if(result?.error)message(result.error.message,true);else message("OT Hours Save ");setDraftOT(prev=>{const next={...prev};delete next[key];return next;});await load();setBusy(false);
+    if(result?.error)message(result.error.message,true);else message("Overtime hours saved.");setDraftOT(prev=>{const next={...prev};delete next[key];return next;});await load();setBusy(false);
   }
   async function updateAllOT(){
     if(!canManage)return;
@@ -573,11 +573,11 @@ export default function App({profile}:{profile:Profile}){
   async function updateAll(status:string){
     if(!canManage)return;
     const label=LABELS[status]||status;
-    if(!window.confirm(selectedDate+" on All Active  "+status+" ("+label+") Continue??"))return;
+    if(!window.confirm("Set "+label+" for all active employees on "+selectedDate+"? This will overwrite existing attendance entries for that date."))return;
     setBusy(true);
     const rows=employees.filter(e=>e.is_active).map(e=>({organization_id:profile.organization_id,employee_id:e.id,attendance_date:selectedDate,status,entered_by:profile.user_id}));
     const {error}=await supabase.from("attendance").upsert(rows,{onConflict:"employee_id,attendance_date"});
-    if(error)message(error.message,true);else message("Selected Date All Active Employee "+status+"  ");
+    if(error)message(error.message,true);else message("Attendance status "+status+" saved for all active employees on "+selectedDate+".");
     await load();setBusy(false);
   }
   function monthlyRegisterHtml(){
@@ -673,17 +673,17 @@ export default function App({profile}:{profile:Profile}){
     e.preventDefault();if(!canManage)return;setBusy(true);
     const payload={organization_id:profile.organization_id,employee_code:employeeForm.employee_code||"",full_name:employeeForm.full_name||"",department:employeeForm.department||null,designation:employeeForm.designation||null,email:employeeForm.email||null,phone:employeeForm.phone||null,joining_date:employeeForm.joining_date||null,emergency_contact:employeeForm.emergency_contact||null,is_active:employeeForm.is_active!==false};
     const result=editingEmployee?await supabase.from("employees").update(payload).eq("id",editingEmployee):await supabase.from("employees").insert(payload);
-    if(result.error)message(result.error.message,true);else{message(" Data Save ");setShowEmployeeForm(false);setEditingEmployee(null);setEmployeeForm({});await load();}
+    if(result.error)message(result.error.message,true);else{message("Employee details saved.");setShowEmployeeForm(false);setEditingEmployee(null);setEmployeeForm({});await load();}
     setBusy(false);
   }
   function editEmployee(e:Employee){setEditingEmployee(e.id);setEmployeeForm({...e});setShowEmployeeForm(true);}
   async function submitLeave(e:React.FormEvent){
     e.preventDefault();const employeeId=canManage?selectedEmployee:profile.employee_id;
-    if(!employeeId){message("Employee Select Please",true);return;}
+    if(!employeeId){message("Please select an employee.",true);return;}
     setBusy(true);
     const payload={organization_id:profile.organization_id,employee_id:employeeId,leave_type:leaveForm.leave_type,start_date:leaveForm.start_date,end_date:leaveForm.end_date,reason:leaveForm.reason||null,status:"pending"};
     const {error}=await supabase.from("leave_requests").insert(payload);
-    if(error)message(error.message,true);else{message("Leave  Submit ");setLeaveForm({leave_type:"C/L",start_date:today(),end_date:today(),reason:""});await load();}
+    if(error)message(error.message,true);else{message("Leave request submitted.");setLeaveForm({leave_type:"C/L",start_date:today(),end_date:today(),reason:""});await load();}
     setBusy(false);
   }
   async function reviewAttendanceApproval(id:string){
@@ -724,40 +724,44 @@ export default function App({profile}:{profile:Profile}){
         }
       }
     }
-    message(status==="approved"?"Leave Approved":"Leave Rejected");
+    message(status==="approved"?"Leave request approved.":"Leave request rejected.");
     await load();setBusy(false);
   }
   async function saveEvent(e:React.FormEvent){
     e.preventDefault();if(!canManage)return;setBusy(true);
     const {error}=await supabase.from("calendar_events").insert({organization_id:profile.organization_id,event_date:eventForm.event_date,event_type:eventForm.event_type,title:eventForm.title,notes:eventForm.notes||null});
-    if(error)message(error.message,true);else{
-      if(eventForm.event_type==="HOLIDAY"||eventForm.event_type==="WEEKLY_OFF"){
-        const status=eventForm.event_type==="HOLIDAY"?"H":"W/O";
-        const rows=employees.filter(emp=>emp.is_active).map(emp=>({organization_id:profile.organization_id,employee_id:emp.id,attendance_date:eventForm.event_date,status,entered_by:profile.user_id}));
-        const result=await supabase.from("attendance").upsert(rows,{onConflict:"employee_id,attendance_date"});
-        if(result.error)message("Event stored,    : "+result.error.message,true);
-      }
-      message("Calendar Event Save ");setEventForm({event_date:today(),event_type:"HOLIDAY",title:"",notes:""});await load();
-    }setBusy(false);
+    if(error){message(error.message,true);setBusy(false);return;}
+    let attendanceError:string|null=null;
+    if(eventForm.event_type==="HOLIDAY"||eventForm.event_type==="WEEKLY_OFF"){
+      const status=eventForm.event_type==="HOLIDAY"?"H":"W/O";
+      const rows=employees.filter(emp=>emp.is_active).map(emp=>({organization_id:profile.organization_id,employee_id:emp.id,attendance_date:eventForm.event_date,status,entered_by:profile.user_id}));
+      const result=await supabase.from("attendance").upsert(rows,{onConflict:"employee_id,attendance_date"});
+      attendanceError=result.error?.message||null;
+    }
+    message(attendanceError
+      ?"Calendar event saved, but attendance could not be updated: "+attendanceError
+      :"Calendar event saved.",!!attendanceError);
+    setEventForm({event_date:today(),event_type:"HOLIDAY",title:"",notes:""});
+    await load();setBusy(false);
   }
   async function deleteEvent(id:string){
-    if(!canManage||!window.confirm("This Calendar Event ?"))return;
+    if(!canManage||!window.confirm("Delete this calendar event?"))return;
     const {error}=await supabase.from("calendar_events").delete().eq("id",id);
-    if(error)message(error.message,true);else{message("Event   ");await load();}
+    if(error)message(error.message,true);else{message("Calendar event deleted.");await load();}
   }
   async function saveAccess(e:React.FormEvent){
     e.preventDefault();if(!canManage)return;
-    if(!accessForm.user_id.trim()){message("Supabase Auth User ID Date",true);return;}
+    if(!accessForm.user_id.trim()){message("Enter the Supabase Auth User ID.",true);return;}
     setBusy(true);
     const payload={user_id:accessForm.user_id.trim(),organization_id:profile.organization_id,role:accessForm.role,employee_id:accessForm.role==="staff"?(accessForm.employee_id||null):null,display_name:accessForm.display_name||null};
     const {error}=await supabase.from("profiles").upsert(payload,{onConflict:"user_id"});
-    if(error)message(error.message,true);else{message("Access Profile Save ");setAccessForm({user_id:"",role:"staff",employee_id:"",display_name:""});await load();}
+    if(error)message(error.message,true);else{message("Access profile saved.");setAccessForm({user_id:"",role:"staff",employee_id:"",display_name:""});await load();}
     setBusy(false);
   }
   async function removeAccess(userId:string){
-    if(!canManage||userId===profile.user_id||!window.confirm("This  Access Profile ?"))return;
+    if(!canManage||userId===profile.user_id||!window.confirm("Remove this access profile?"))return;
     const {error}=await supabase.from("profiles").delete().eq("user_id",userId);
-    if(error)message(error.message,true);else{message("Access  ");await load();}
+    if(error)message(error.message,true);else{message("Access profile removed.");await load();}
   }
   async function provisionEmployeeAccounts(){
     if(!canManage)return;setBusy(true);
@@ -848,11 +852,11 @@ export default function App({profile}:{profile:Profile}){
   }
   async function restoreBackup(file:File){
     if(!canManage)return;
-    if(!window.confirm("     Add/Update be। No  Records   be । ?"))return;
+    if(!window.confirm("Restore this backup? Matching records will be updated and missing records will be added. No records will be deleted."))return;
     setBusy(true);
     try{
       const raw=JSON.parse(await file.text());
-      if(raw.organization_id!==profile.organization_id)throw new Error("This   ।");
+      if(raw.organization_id!==profile.organization_id)throw new Error("This backup belongs to a different organization.");
       const groups:[string,any[]][]=[["employees",raw.employees||[]],["attendance",raw.attendance||[]],["attendance_leave_approvals",raw.attendance_leave_approvals||[]],["attendance_monthly_notes",raw.attendance_monthly_notes||[]],["attendance_daily_notes",raw.attendance_daily_notes||[]],["overtime_entries",raw.overtime_entries||[]],["leave_requests",raw.leave_requests||[]],["calendar_events",raw.calendar_events||[]]];
       for(const [table,rows] of groups){
         if(!rows.length)continue;
@@ -860,27 +864,27 @@ export default function App({profile}:{profile:Profile}){
         const {error}=await supabase.from(table).upsert(safe);
         if(error)throw new Error(table+": "+error.message);
       }
-      message("   ");await load();
-    }catch(err){message(err instanceof Error?err.message:"Backup  ",true);}
+      message("Backup restored successfully.");await load();
+    }catch(err){message(err instanceof Error?err.message:"Backup restore failed.",true);}
     setBusy(false);
   }
   async function deleteBackup(id:string,path:string){
-    if(!canManage||!window.confirm("This Backup  ?"))return;
+    if(!canManage||!window.confirm("Delete this backup permanently?"))return;
     const {error:storageError}=await supabase.storage.from("workledger-backups").remove([path]);
     if(storageError){message(storageError.message,true);return;}
     const {error}=await supabase.from("backup_files").delete().eq("id",id);
-    if(error)message(error.message,true);else{message("Backup   ");await load();}
+    if(error)message(error.message,true);else{message("Backup deleted.");await load();}
   }
 
   const tabs=[
-    ...(canSeeAll?[{id:"month",label:" ",icon:<CalendarDays/>},{id:"year",label:" Calendar",icon:<CalendarCheck/>},{id:"employees",label:"Employee",icon:<Users/>}]:[{id:"mine",label:"My Attendance",icon:<UserRound/>}]),
+    ...(canSeeAll?[{id:"month",label:"Monthly Register",icon:<CalendarDays/>},{id:"year",label:"Annual Calendar",icon:<CalendarCheck/>},{id:"employees",label:"Employee",icon:<Users/>}]:[{id:"mine",label:"My Attendance",icon:<UserRound/>}]),
     ...(!canSeeAll?[{id:"my-leave-history",label:"My Leave History",icon:<ClipboardList/>}]:[]),
-    {id:"overtime",label:"OT ",icon:<Clock/>},
+    {id:"overtime",label:"OT Entry",icon:<Clock/>},
     ...(canSeeAll?[{id:"ot-calendar",label:"OT Calendar",icon:<CalendarDays/>}]:[]),
-    {id:"leaves",label:"Leave ",icon:<ClipboardList/>},
+    {id:"leaves",label:"Leave Request",icon:<ClipboardList/>},
     ...(canManage?[{id:"leave-approval",label:"Leave Approval",icon:<Check/>}]:[]),
     ...(canSeeAll?[{id:"leave-report",label:"Monthly Leave",icon:<ClipboardList/>}]:[]),
-    ...(canSeeAll?[{id:"calendar",label:"Leave and Holiday",icon:<CalendarDays/>}]:[]),
+    ...(canSeeAll?[{id:"calendar",label:"Leave & Holiday",icon:<CalendarDays/>}]:[]),
     ...(canManage?[{id:"access",label:"Access",icon:<Shield/>},{id:"backups",label:"Backup",icon:<HardDrive/>}]:[])
   ];
   const currentTitle=tabs.find(t=>t.id===tab)?.label||"Employee Attendance System";
@@ -972,7 +976,7 @@ export default function App({profile}:{profile:Profile}){
         <LeaveTable leaves={canSeeAll?leaves:leaves.filter(l=>l.employee_id===profile.employee_id)} employeeMap={employeeMap} canReview={canManage} onReview={reviewLeave}/></>}
       {tab==="calendar"&&<>{canManage&&<div className="panel"><h3>Leave / Holiday / Weekly Off Add Please</h3><form className="form-grid" onSubmit={saveEvent}><Field label=""><input type="date" required value={eventForm.event_date} onChange={e=>setEventForm({...eventForm,event_date:e.target.value})}/></Field><Field label="Type"><select value={eventForm.event_type} onChange={e=>setEventForm({...eventForm,event_type:e.target.value})}><option value="HOLIDAY">Holiday / Public Leave</option><option value="WEEKLY_OFF">Weekly Off / Weekly Off</option><option value="NOTICE">Other Notice</option></select></Field><Field label="Title"><input required value={eventForm.title} onChange={e=>setEventForm({...eventForm,title:e.target.value})}/></Field><Field label="Description"><input value={eventForm.notes} onChange={e=>setEventForm({...eventForm,notes:e.target.value})}/></Field><button className="primary" disabled={busy}><Plus/> Event Add Please</button></form><p className="muted">Holiday Add When added All Active  to attendance H and Weekly Off Add When added W/O will be marked।</p></div>}<div className="employee-list">{events.map(ev=><div className="employee-row" key={ev.id}><div><b>{ev.event_date} · {ev.title}</b><small>{ev.event_type==="HOLIDAY"?"Holiday":ev.event_type==="WEEKLY_OFF"?"Weekly Off":"Notice"} · {ev.notes||""}</small></div>{canManage&&<button onClick={()=>void deleteEvent(ev.id)}><X/> Delete</button>}</div>)}</div></>}
       {tab==="access"&&canManage&&<><div className="panel"><h3>Employee Login Accounts</h3><p className="muted">Create login accounts for all active employees. Each employee signs in with their Control Number and temporary password 12345678. On first login, Snote requires a new password before showing any attendance information.</p><div className="actions"><button className="primary" disabled={busy} onClick={()=>void provisionEmployeeAccounts()}>{busy?"Please wait…":"Create Employee Login Accounts"}</button></div><p className="muted">Forgotten passwords can be reset here. A reset signs the employee out and requires a new password at the next login.</p></div><div className="employee-list">{sortEmployees(employees).map(emp=>{const account=users.find(u=>u.employee_id===emp.id);return <div className="employee-row" key={emp.id}><div><b>{emp.employee_code} · {emp.full_name}</b><small>{account?`Login active · ${account.password_change_required?"Password setup required":"Password set"}`:"Login not created"}</small></div><div className="actions">{account&&<button disabled={busy} onClick={()=>void resetEmployeePassword(emp.employee_code)}>Reset Password</button>}</div></div>;})}</div></>}
-      {tab==="backups"&&canManage&&<><div className="panel"><h3>Database Backup</h3><p className="muted">Employee, , Leave  and Calendar  JSON Backup secure Private Storage-in stored be।</p><div className="actions"><button className="primary" disabled={busy} onClick={()=>void makeBackup()}><HardDrive/> Now Backup Create</button><label className="upload-btn"><Upload/> Backup Restore Please<input type="file" accept=".json,application/json" hidden onChange={e=>{const f=e.target.files?.[0];if(f)void restoreBackup(f);e.currentTarget.value="";}}/></label></div></div><div className="employee-list">{backups.map(b=><div className="employee-row" key={b.id}><div><b>{b.file_name}</b><small>{new Date(b.created_at).toLocaleString("en-US")} · {(b.file_size/1024).toFixed(1)} KB</small></div><div className="actions"><button onClick={()=>void downloadBackup(b.storage_path,b.file_name)}><FileDown/> Download</button><button onClick={()=>void deleteBackup(b.id,b.storage_path)}><X/> Delete</button></div></div>)}{!backups.length&&<p className="muted pad">No No Backup available।</p>}</div></>}
+      {tab==="backups"&&canManage&&<><div className="panel"><h3>Database Backup</h3><p className="muted">Create a complete JSON backup of employees, attendance, leave, overtime, notes, and calendar records. Files are stored in private storage.</p><div className="actions"><button className="primary" disabled={busy} onClick={()=>void makeBackup()}><HardDrive/> Create Backup</button><label className="upload-btn"><Upload/> Restore Backup<input type="file" accept=".json,application/json" hidden onChange={e=>{const f=e.target.files?.[0];if(f)void restoreBackup(f);e.currentTarget.value="";}}/></label></div></div><div className="employee-list">{backups.map(b=><div className="employee-row" key={b.id}><div><b>{b.file_name}</b><small>{new Date(b.created_at).toLocaleString("en-US")} · {(b.file_size/1024).toFixed(1)} KB</small></div><div className="actions"><button onClick={()=>void downloadBackup(b.storage_path,b.file_name)}><FileDown/> Download</button><button onClick={()=>void deleteBackup(b.id,b.storage_path)}><X/> Delete</button></div></div>)}{!backups.length&&<p className="muted pad">No backups available.</p>}</div></>}
       {showPasswordChange&&<div className="modal-backdrop" onClick={()=>setShowPasswordChange(false)}><section className="modal" role="dialog" aria-modal="true" aria-label="Change password" onClick={e=>e.stopPropagation()}><div className="modal-head"><h2>Change Password</h2><button type="button" onClick={()=>setShowPasswordChange(false)}><X/></button></div><div className="form-grid"><Field label="New Password"><input type="password" minLength={8} autoComplete="new-password" value={newAccountPassword} onChange={e=>setNewAccountPassword(e.target.value)}/></Field><Field label="Confirm New Password"><input type="password" minLength={8} autoComplete="new-password" value={confirmAccountPassword} onChange={e=>setConfirmAccountPassword(e.target.value)}/></Field></div><div className="modal-actions"><button type="button" onClick={()=>setShowPasswordChange(false)}>Cancel</button><button type="button" className="primary" disabled={busy} onClick={()=>void changeOwnPassword()}>Save Password</button></div></section></div>}
       {noteViewer&&<div className="modal-backdrop" onClick={()=>setNoteViewer(null)}><section className="modal note-viewer" role="dialog" aria-modal="true" aria-label="Attendance note" onClick={e=>e.stopPropagation()}><div className="modal-head"><h2>Attendance Note</h2><button type="button" onClick={()=>setNoteViewer(null)}><X/></button></div><p className="muted">{noteViewer.employee} · {noteViewer.date}</p><div className="note-viewer-text">{displayDailyNote(noteViewer.note)}</div><div className="modal-actions"><button className="primary" onClick={()=>setNoteViewer(null)}>Close</button></div></section></div>}
       {noteEditor&&<div className="modal-backdrop" onClick={()=>setNoteEditor(null)}><section className="modal note-viewer" role="dialog" aria-modal="true" aria-label="Attendance note" onClick={e=>e.stopPropagation()}><div className="modal-head"><h2>Attendance Note</h2><button type="button" onClick={()=>setNoteEditor(null)}><X/></button></div><p className="muted">{noteEditor.employee} · {noteEditor.date}</p>{!noteEditMode?<><div className="note-view-section"><label className="note-field-label">Note</label><div className="note-viewer-text">{displayDailyNote(dailyNotes.find(n=>n.employee_id===noteEditor.employeeId&&n.note_date===noteEditor.date)?.note||"")||<span className="muted">No note has been added yet.</span>}</div></div><div className="modal-actions"><button type="button" onClick={()=>setNoteEditor(null)}>Close</button><button type="button" className="primary" onClick={()=>setNoteEditMode(true)}><Pencil size={15}/> Edit Note</button></div></>:<><div className="note-form-section"><label className="note-field-label">Note</label><textarea className="note-editor-input" rows={4} placeholder="Write note for this date..." value={draftDailyNotes[noteEditor.employeeId+"|"+noteEditor.date]??""} disabled={busy} onChange={e=>setDraftDailyNotes(prev=>({...prev,[noteEditor.employeeId+"|"+noteEditor.date]:e.target.value}))}/></div><div className="note-form-section"><label className="note-field-label" htmlFor="note-reason">Main Reason</label><select id="note-reason" className="note-reason-input" value={noteReason} disabled={busy} onChange={e=>{setNoteReason(e.target.value);setNoteSubReason("");setNoteReasonOther("");}}><option value="">Select reason</option>{NOTE_REASON_GROUPS.map(group=><option key={group.label} value={group.label}>{group.label}</option>)}</select>{!!noteReason&&<><label className="note-field-label" htmlFor="note-sub-reason">Sub Reason</label><select id="note-sub-reason" className="note-reason-input" value={noteSubReason} disabled={busy} onChange={e=>{setNoteSubReason(e.target.value);setNoteReasonOther("");}}><option value="">Select sub reason</option>{(NOTE_REASON_SUB_OPTIONS[noteReason]||[]).map(reason=><option key={reason} value={reason}>{reason}</option>)}</select>{noteSubReason.startsWith("Other")&&<input className="note-reason-input" placeholder="Write the specific reason..." value={noteReasonOther} disabled={busy} onChange={e=>setNoteReasonOther(e.target.value)}/>}</>}</div><div className="note-adjustment-box"><label className="note-adjustment-toggle"><input type="checkbox" checked={adjustmentEnabled} disabled={busy} onChange={e=>setAdjustmentEnabled(e.target.checked)}/> <b>Leave Adjustment</b></label>{adjustmentEnabled&&<><div className="note-adjustment-grid"><label><span>Leave Date</span><input type="date" value={adjustmentLeaveDate} disabled={busy} onChange={e=>setAdjustmentLeaveDate(e.target.value)}/></label><label><span>Duty Worked Date</span><input type="date" value={adjustmentDutyDate} disabled={busy} onChange={e=>setAdjustmentDutyDate(e.target.value)}/></label><label><span>Leave Duration</span><select value={adjustmentDuration} disabled={busy} onChange={e=>setAdjustmentDuration(e.target.value)}><option value="1">1 Hour · Short Leave</option><option value="2">2 Hours · Short Leave</option><option value="4">Half Day · 4 Hours</option><option value="8">Full Day · 8 Hours</option></select></label></div><div className="note-adjustment-preview"><b>Generated Note Preview</b><p>{adjustmentSentence(employeeMap.get(noteEditor.employeeId)?.full_name||noteEditor.employee,employeeMap.get(noteEditor.employeeId)?.employee_code||"",adjustmentLeaveDate,adjustmentDutyDate,adjustmentDuration)||"Select both dates to generate the adjustment note."}</p></div></>}</div><div className="modal-actions"><button type="button" onClick={()=>{setNoteEditMode(false);setNoteEditor(null);}}>Cancel</button><button type="button" className="primary" disabled={busy} onClick={()=>void saveDailyNote(noteEditor.employeeId,noteEditor.date)}>Save Note</button></div></>}</section></div>}
