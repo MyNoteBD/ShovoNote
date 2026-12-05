@@ -1229,7 +1229,8 @@ button.note-open{
 .register-table-wrap{
   max-height: min(72vh, 760px);
   overflow: auto !important;
-  overscroll-behavior: contain;
+  overscroll-behavior-x: contain;
+  overscroll-behavior-y: auto;
   scrollbar-gutter: stable;
   -webkit-overflow-scrolling: touch;
   position: relative;
@@ -1516,14 +1517,15 @@ button.note-open{
 .register-table-wrap .status-approval-wrap .leave-proof-mark{pointer-events:none}
 .note-viewer .note-editor-input{width:100%;min-height:120px;box-sizing:border-box;resize:vertical}
 
-/* Monthly register: enlarge employee names by 50% without scaling department/control/date cells. */
-.register-table-wrap tbody td.name-cell{
-  font-size:16.5px!important;
+/* Monthly register: keep employee names 50% larger even when the register is zoomed out. */
+.register-table-wrap table tbody tr td.name-cell{
+  font-size:calc(16.5px / var(--register-zoom-factor, 1))!important;
   font-weight:800!important;
   line-height:1.2!important;
+  color:#183f31!important;
 }
-.register-table-wrap tbody td.name-cell small{
-  font-size:8px!important;
+.register-table-wrap table tbody tr td.name-cell small{
+  font-size:calc(8px / var(--register-zoom-factor, 1))!important;
   font-weight:600!important;
   line-height:1.05!important;
 }
