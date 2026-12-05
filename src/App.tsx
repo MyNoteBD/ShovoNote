@@ -37,6 +37,11 @@ const PRESENT_STATUSES = ["P","P1","P2"];
 const HALF_PRESENT_STATUSES = ["C/L2","O/L2","H/L","LL/2"];
 const presentDayValue=(status:string)=>PRESENT_STATUSES.includes(status)?1:HALF_PRESENT_STATUSES.includes(status)?0.5:0;
 const absentDayValue=(status:string)=>status==="A"?1:status==="A2"?0.5:0;
+const leaveHours=(records:{status:string}[],codes:Record<string,number>)=>records.reduce((sum,row)=>sum+(codes[row.status]||0),0);
+const casualLeaveHours=(records:{status:string}[])=>leaveHours(records,{"C/L":8,"C/L2":4,P1:1,P2:2});
+const officialLeaveHours=(records:{status:string}[])=>leaveHours(records,{"O/L":8,"O/L2":4});
+const sickLeaveHours=(records:{status:string}[])=>leaveHours(records,{"S/L":8});
+const otherLeaveHours=(records:{status:string}[])=>leaveHours(records,{"H/L":4,"LL/2":4});
 function formatDays(value:number){return Number(value.toFixed(2)).toLocaleString("en-US",{maximumFractionDigits:2});}
 function formatLeaveUnits(hours:number){let remaining=Math.max(0,Math.round(hours*100)/100);const days=Math.floor(remaining/8);remaining-=days*8;const halfDays=Math.floor(remaining/4);remaining-=halfDays*4;const parts:string[]=[];if(days)parts.push(days+" "+(days===1?"Day":"Days"));if(halfDays)parts.push("Half Day");if(remaining>0)parts.push(remaining+" "+(remaining===1?"Hour":"Hours"));return parts.join(" + ")||"0";}
 const DUTY_HOURS:Record<string,number> = {P:8,P1:7,P2:6,A:0,A2:0,"C/L":0,"C/L2":4,"O/L":0,"O/L2":4,"S/L":0,H:0,"L/O":0,"W/O":0,"L/L":0,"H/L":4};
@@ -251,8 +256,8 @@ export default function App({profile}:{profile:Profile}){
     employees:sum.employees+1,entries:sum.entries+row.items.length,days:sum.days+row.dayTotal,
     official:sum.official+(row.counts["O/L"]||0)+(row.counts["O/L2"]||0)*0.5,
     casual:sum.casual+(row.counts["C/L"]||0)+(row.counts["C/L2"]||0)*0.5+(row.counts.P1||0)*0.125+(row.counts.P2||0)*0.25,
-    sick:sum.sick+(row.counts["S/L"]||0)
-  }),{employees:0,entries:0,days:0,official:0,casual:0,sick:0}),[leaveReportRows]);
+    sick:sum.sick+(row.counts["S/L"]||0),other:sum.other+(row.counts["H/L"]||0)*0.5+(row.counts["LL/2"]||0)*0.5
+  }),{employees:0,entries:0,days:0,official:0,casual:0,sick:0,other:0}),[leaveReportRows]);
   const leaveReportNoteLookup=useMemo(()=>new Map(leaveReportNotes.map(n=>[n.employee_id+"|"+n.note_date,n.note])),[leaveReportNotes]);
   const selectedEmployeeRow=employeeMap.get(selectedEmployee);
   const days=Array.from({length:new Date(year,month.getMonth()+1,0).getDate()},(_,i)=>i+1);
@@ -549,14 +554,15 @@ export default function App({profile}:{profile:Profile}){
       const present=records.reduce((sum,x)=>sum+presentDayValue(x.status),0);
       const casualHours=records.filter(x=>x.status==="C/L").length*8+records.filter(x=>x.status==="C/L2").length*4+records.filter(x=>x.status==="P1").length+records.filter(x=>x.status==="P2").length*2;
       const casual=formatLeaveUnits(casualHours);
-      const official=records.filter(x=>x.status==="O/L").length+records.filter(x=>x.status==="O/L2").length*.5;
-      const sick=records.filter(x=>x.status==="S/L").length;
+      const official=formatLeaveUnits(officialLeaveHours(records));
+      const sick=formatLeaveUnits(sickLeaveHours(records));
+      const otherLeave=formatLeaveUnits(otherLeaveHours(records));
       const absent=records.reduce((sum,x)=>sum+absentDayValue(x.status),0);
       const duty=records.reduce((sum,x)=>sum+(DUTY_HOURS[x.status]??0),0);
       const ot=overtimeEntries.filter(x=>x.employee_id===emp.id&&x.overtime_date>=first&&x.overtime_date<=last).reduce((sum,x)=>sum+Number(x.hours||0),0);
       const cells=records.map(x=>'<td class="mark" style="'+statusStyle(x.status,x.date)+'">'+esc(x.status)+'</td>').join("");
       return '<tr><td class="code">'+esc(emp.employee_code)+'</td><td class="employee">'+esc(emp.full_name)+'</td><td class="dept">'+esc(emp.department||"")+'</td>'+cells+
-        '<td class="total">'+present+'</td><td class="total">'+casual+'</td><td class="total">'+official+'</td><td class="total">'+sick+'</td><td class="total">'+absent+'</td><td class="total">'+duty+'</td><td class="total">'+ot+'</td></tr>';
+        '<td class="total">'+formatDays(present)+'</td><td class="total">'+casual+'</td><td class="total">'+official+'</td><td class="total">'+sick+'</td><td class="total">'+otherLeave+'</td><td class="total">'+formatDays(absent)+'</td><td class="total">'+duty+'</td><td class="total">'+ot+'</td></tr>';
     }).join("");
     const dailyPresent=days.map(d=>{const date=dateKey(new Date(year,month.getMonth(),d));return '<td class="mark total">'+formatDays(roster.reduce((sum,emp)=>sum+presentDayValue(lookup.get(emp.id+"|"+date)?.status||""),0))+'</td>';}).join("");
     const grandPresent=roster.reduce((sum,emp)=>sum+days.reduce((n,d)=>n+presentDayValue(lookup.get(emp.id+"|"+dateKey(new Date(year,month.getMonth(),d)))?.status||""),0),0);
@@ -564,23 +570,24 @@ export default function App({profile}:{profile:Profile}){
     const grandOT=overtimeEntries.filter(x=>x.overtime_date>=first&&x.overtime_date<=last&&roster.some(e=>e.id===x.employee_id)).reduce((sum,x)=>sum+Number(x.hours||0),0);
     return '<!doctype html><html><head><meta charset="utf-8"><title>Attendance Register - '+MONTHS[month.getMonth()]+' '+year+'</title><style>'+
       '@page{size:A3 landscape;margin:8mm}*{box-sizing:border-box}body{font-family:Arial,sans-serif;color:#1f3329;margin:0}h1{font-size:19px;text-align:center;margin:0 0 4px;letter-spacing:.5px}h2{font-size:14px;text-align:center;margin:0 0 5px;color:#315744}.meta{text-align:center;font-size:9px;margin-bottom:10px;color:#52685e}.summary{display:flex;justify-content:space-between;font-size:9px;margin:5px 0 8px}.register{width:100%;border-collapse:collapse;table-layout:fixed}.register th,.register td{border:1px solid #9eada4;padding:3px 2px;text-align:center;font-size:8px;line-height:1.15}.register thead th{background:#e8f0ea;color:#254a38;font-weight:bold}.register th.day{width:19px}.register th.day span{display:block;font-size:6px;color:#66796d}.register th.day b{display:block;font-size:8px}.register .code{width:42px;font-weight:bold}.register .employee{width:125px;text-align:left;padding-left:5px;font-weight:bold}.register .dept{width:58px}.register .mark{width:19px}.register .total{background:#f0f4f1;font-weight:bold;width:35px}.register tbody tr:nth-child(even){background:#fafcfb}.register tfoot td{background:#eaf1ec;font-weight:bold}.legend{font-size:8px;margin-top:8px;line-height:1.7}.legend b{margin-right:8px}.footnote{font-size:7px;color:#607268;margin-top:5px}@media screen{body{padding:16px}.register{min-width:1100px}.sheet{overflow:auto}}'+
-      '</style></head><body><h1>EMPLOYEE ATTENDANCE REGISTER</h1><h2>'+MONTHS[month.getMonth()].toUpperCase()+' '+year+'</h2><div class="meta">Monthly Attendance &amp; Duty Record · Snote</div><div class="summary"><span>Total Employees: <b>'+roster.length+'</b></span><span>Present Entries: <b>'+grandPresent+'</b></span><span>Total Duty Hours: <b>'+grandDuty+'</b></span><span>Total OT Hours: <b>'+grandOT+'</b></span></div><div class="sheet"><table class="register"><thead><tr><th rowspan="2">Control<br>No.</th><th rowspan="2">Employee Name</th><th rowspan="2">Dept.</th>'+days.map(d=>'<th class="day"><span>'+weekday(dateKey(new Date(year,month.getMonth(),d)))+'</span></th>').join("")+'<th rowspan="2">Present</th><th rowspan="2">C/L</th><th rowspan="2">O/L</th><th rowspan="2">S/L</th><th rowspan="2">Absent</th><th rowspan="2">Duty<br>Hrs</th><th rowspan="2">OT<br>Hrs</th></tr><tr>'+days.map(d=>'<th class="day"><b>'+d+'</b></th>').join("")+'</tr></thead><tbody>'+body+'</tbody><tfoot><tr><td colspan="3">Daily Present</td>'+dailyPresent+'<td colspan="7">Month Summary</td></tr></tfoot></table></div><div class="legend"><b>Status Legend:</b> P = Present · P1/P2 = Short Leave · A = Absent · C/L = Casual Leave · C/L2 = Half-day Casual Leave · O/L = Official Leave · O/L2 = Half-day Official Leave · S/L = Sick Leave · H = Holiday · W/O = Weekly Off · L/L = Compensatory Off · H/L = Half-day Leave · L/O = Lay Off</div><div class="footnote">Blank cells indicate no attendance entry. Duty hours are calculated from saved attendance statuses. OT hours are shown separately.</div></body></html>';
+      '</style></head><body><h1>EMPLOYEE ATTENDANCE REGISTER</h1><h2>'+MONTHS[month.getMonth()].toUpperCase()+' '+year+'</h2><div class="meta">Monthly Attendance &amp; Duty Record · Snote</div><div class="summary"><span>Total Employees: <b>'+roster.length+'</b></span><span>Present Entries: <b>'+grandPresent+'</b></span><span>Total Duty Hours: <b>'+grandDuty+'</b></span><span>Total OT Hours: <b>'+grandOT+'</b></span></div><div class="sheet"><table class="register"><thead><tr><th rowspan="2">Control<br>No.</th><th rowspan="2">Employee Name</th><th rowspan="2">Dept.</th>'+days.map(d=>'<th class="day"><span>'+weekday(dateKey(new Date(year,month.getMonth(),d)))+'</span></th>').join("")+'<th rowspan="2">Present</th><th rowspan="2">C/L</th><th rowspan="2">O/L</th><th rowspan="2">S/L</th><th rowspan="2">Other Leave</th><th rowspan="2">Absent</th><th rowspan="2">Duty<br>Hrs</th><th rowspan="2">OT<br>Hrs</th></tr><tr>'+days.map(d=>'<th class="day"><b>'+d+'</b></th>').join("")+'</tr></thead><tbody>'+body+'</tbody><tfoot><tr><td colspan="3">Daily Present</td>'+dailyPresent+'<td colspan="7">Month Summary</td></tr></tfoot></table></div><div class="legend"><b>Status Legend:</b> P = Present · P1/P2 = Short Leave · A = Absent · C/L = Casual Leave · C/L2 = Half-day Casual Leave · O/L = Official Leave · O/L2 = Half-day Official Leave · S/L = Sick Leave · H = Holiday · W/O = Weekly Off · L/L = Compensatory Off · H/L = Half-day Leave · L/O = Lay Off</div><div class="footnote">Blank cells indicate no attendance entry. Duty hours are calculated from saved attendance statuses. OT hours are shown separately.</div></body></html>';
   }
   function exportMonthHtml(){downloadBlob(monthlyRegisterHtml(),"Attendance-"+first.slice(0,7)+".html","text/html;charset=utf-8");message("Monthly HTML register downloaded.");}
   function exportMonthExcel(){
     const roster=sortEmployees(employees.filter(e=>e.is_active&&(!profile.employee_id||canSeeAll||e.id===profile.employee_id)));
-    const headers=["Control No","Employee Name","Department",...days.map(d=>{const date=dateKey(new Date(year,month.getMonth(),d));return weekday(date)+" "+d;}),"Present","C/L","O/L","S/L","Absent","Duty Hours","OT Hours"];
+    const headers=["Control No","Employee Name","Department",...days.map(d=>{const date=dateKey(new Date(year,month.getMonth(),d));return weekday(date)+" "+d;}),"Present","C/L","O/L","S/L","Other Leave","Absent","Duty Hours","OT Hours"];
     const rows:unknown[][]=[["EMPLOYEE ATTENDANCE REGISTER"],[MONTHS[month.getMonth()]+" "+year],headers];
     for(const emp of roster){
       const records=days.map(d=>{const date=dateKey(new Date(year,month.getMonth(),d));return {date,status:lookup.get(emp.id+"|"+date)?.status||""};});
       const present=records.reduce((sum,x)=>sum+presentDayValue(x.status),0);
-      const casualHours=records.filter(x=>x.status==="C/L").length*8+records.filter(x=>x.status==="C/L2").length*4+records.filter(x=>x.status==="P1").length+records.filter(x=>x.status==="P2").length*2;
-      const officialHours=records.filter(x=>x.status==="O/L").length*8+records.filter(x=>x.status==="O/L2").length*4;
-      const sick=records.filter(x=>x.status==="S/L").length;
+      const casualHours=casualLeaveHours(records);
+      const officialHours=officialLeaveHours(records);
+      const sick=formatLeaveUnits(sickLeaveHours(records));
+      const otherLeave=formatLeaveUnits(otherLeaveHours(records));
       const absent=records.reduce((sum,x)=>sum+absentDayValue(x.status),0);
       const duty=records.reduce((sum,x)=>sum+(DUTY_HOURS[x.status]??0),0);
       const ot=overtimeEntries.filter(x=>x.employee_id===emp.id&&x.overtime_date>=first&&x.overtime_date<=last).reduce((sum,x)=>sum+Number(x.hours||0),0);
-      rows.push([emp.employee_code,emp.full_name,emp.department||"",...records.map(x=>x.status),present,formatLeaveUnits(casualHours),formatLeaveUnits(officialHours),sick,absent,duty,ot]);
+      rows.push([emp.employee_code,emp.full_name,emp.department||"",...records.map(x=>x.status),formatDays(present),formatLeaveUnits(casualHours),formatLeaveUnits(officialHours),sick,otherLeave,formatDays(absent),duty,ot]);
     }
     const xmlEscape=(value:unknown)=>String(value??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&apos;");
     const columnName=(index:number)=>{let name="";while(index>0){const remainder=(index-1)%26;name=String.fromCharCode(65+remainder)+name;index=Math.floor((index-1)/26);}return name;};
@@ -591,7 +598,7 @@ export default function App({profile}:{profile:Profile}){
       if(typeof value==="number"&&Number.isFinite(value))return '<c r="'+cellRef+'"><v>'+value+'</v></c>';
       return '<c r="'+cellRef+'" t="inlineStr"><is><t xml:space="preserve">'+xmlEscape(value)+'</t></is></c>';
     }).join("")+'</row>').join("");
-    const widths=[12,28,18,...days.map(()=>8),10,22,18,8,10,12,10];
+    const widths=[12,28,18,...days.map(()=>8),10,22,18,16,10,10,12,10];
     const cols=widths.map((width,index)=>'<col min="'+(index+1)+'" max="'+(index+1)+'" width="'+width+'" customWidth="1"/>').join("");
     const worksheet='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><dimension ref="A1:'+lastColumn+rows.length+'"/><sheetViews><sheetView workbookViewId="0"><pane xSplit="3" ySplit="3" topLeftCell="D4" activePane="bottomRight" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/><cols>'+cols+'</cols><sheetData>'+sheetData+'</sheetData><mergeCells count="2"><mergeCell ref="A1:'+lastColumn+'1"/><mergeCell ref="A2:'+lastColumn+'2"/></mergeCells></worksheet>';
     const styles='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="1"><font><sz val="11"/><name val="Calibri"/></font></fonts><fills count="1"><fill><patternFill patternType="none"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
@@ -616,7 +623,7 @@ export default function App({profile}:{profile:Profile}){
   function exportEmployees(){
     csvDownload([["Control No","Name","Department","Designation","Phone","Email","Joining Date","Active"],...employees.map(e=>[e.employee_code,e.full_name,e.department,e.designation,e.phone,e.email,e.joining_date,e.is_active?"Yes":"No"])],"employees.csv");
   }
-  const totals=(id:string)=>{const rows=attendance.filter(a=>a.employee_id===id&&a.attendance_date>=yearFirst&&a.attendance_date<=yearLast);const casualHours=rows.filter(a=>a.status==="C/L").length*8+rows.filter(a=>a.status==="C/L2").length*4+rows.filter(a=>a.status==="P1").length+rows.filter(a=>a.status==="P2").length*2;const statusTotals:{s:string;n:number|string}[]=STATUSES.map(s=>({s,n:rows.filter(a=>a.status===s).length*(["C/L2","O/L2","H/L","LL/2","A2"].includes(s)?0.5:1)}));return statusTotals.concat([{s:"C/L Used",n:formatLeaveUnits(casualHours)},{s:"C/L Left",n:formatLeaveUnits(Math.max(0,80-casualHours))}]);};
+  const totals=(id:string)=>{const rows=attendance.filter(a=>a.employee_id===id&&a.attendance_date>=yearFirst&&a.attendance_date<=yearLast);const casualHours=casualLeaveHours(rows);const statusTotals:{s:string;n:number|string}[]=STATUSES.map(s=>{const count=rows.filter(a=>a.status===s).length;const unitHours:Record<string,number>={P:8,P1:1,P2:2,A:8,A2:4,"C/L":8,"C/L2":4,"O/L":8,"O/L2":4,"S/L":8,"H/L":4,"LL/2":4};return {s,n:unitHours[s]!==undefined?formatLeaveUnits(count*unitHours[s]):count};});return statusTotals.concat([{s:"C/L Used",n:formatLeaveUnits(casualHours)},{s:"C/L Left",n:formatLeaveUnits(Math.max(0,80-casualHours))},{s:"O/L Used",n:formatLeaveUnits(officialLeaveHours(rows))},{s:"S/L Used",n:formatLeaveUnits(sickLeaveHours(rows))},{s:"Other Leave Used",n:formatLeaveUnits(otherLeaveHours(rows))}]);};
   const monthCount=(status:string)=>status==="P"?attendance.filter(a=>a.attendance_date>=first&&a.attendance_date<=last).reduce((sum,a)=>sum+presentDayValue(a.status),0):attendance.filter(a=>a.status===status&&a.attendance_date>=first&&a.attendance_date<=last).length;
   async function saveEmployee(e:FormEvent){
     e.preventDefault();if(!canManage)return;setBusy(true);
@@ -757,7 +764,7 @@ export default function App({profile}:{profile:Profile}){
       {notice&&<div className={noticeError?"notice error":"notice success"}>{notice}</div>}
       {tab!=="access"&&tab!=="backups"&&<section className="stats">
         <div><span>Total Employee</span><strong>{canSeeAll?employees.filter(e=>e.is_active).length:(profile.employee_id?1:0)}</strong></div>
-        <div><span>This Month Present</span><strong>{canSeeAll?monthCount("P"):attendance.filter(a=>a.employee_id===profile.employee_id&&a.status==="P"&&a.attendance_date>=first&&a.attendance_date<=last).length}</strong></div>
+        <div><span>This Month Present</span><strong>{canSeeAll?monthCount("P"):attendance.filter(a=>a.employee_id===profile.employee_id&&a.attendance_date>=first&&a.attendance_date<=last).reduce((sum,a)=>sum+presentDayValue(a.status),0)}</strong></div>
         <div><span>This Month OT Hours</span><strong>{monthOTTotal.toLocaleString("en-US")}</strong></div>
         <div><span>Pending Leave </span><strong>{canManage?attendanceLeaveApprovals.filter(a=>a.approval_status==="pending").length:leaves.filter(l=>l.status==="pending"&&l.employee_id===profile.employee_id).length}</strong></div>
       </section>}
@@ -799,15 +806,16 @@ export default function App({profile}:{profile:Profile}){
             <div><span>Employees on leave</span><b>{leaveReportTotals.employees}</b></div>
             <div><span>Leave entries</span><b>{leaveReportTotals.entries}</b></div>
             <div><span>Total leave days*</span><b>{leaveReportTotals.days.toLocaleString("en-US",{maximumFractionDigits:3})}</b></div>
-            <div><span>Official Leave</span><b>{leaveReportTotals.official}</b></div>
+            <div><span>Official Leave</span><b>{formatLeaveUnits(leaveReportTotals.official*8)}</b></div>
             <div><span>Casual Leave</span><b>{formatLeaveUnits(leaveReportTotals.casual*8)}</b></div>
-            <div><span>Sick Leave</span><b>{leaveReportTotals.sick}</b></div>
+            <div><span>Sick Leave</span><b>{formatLeaveUnits(leaveReportTotals.sick*8)}</b></div>
+            <div><span>Other Leave</span><b>{formatLeaveUnits(leaveReportTotals.other*8)}</b></div>
           </div>
           <p className="leave-report-footnote">*Half-day leave counts as 0.5 day. P1/P2 count as 1/8 and 1/4 day respectively. Entry totals show the number of dates recorded.</p>
         </div>
         {leaveReportLoading?<div className="panel muted">Loading monthly leave records…</div>:!leaveReportRows.length?<div className="panel muted">No leave entries found for {MONTHS[leaveReportMonth]} {leaveReportYear}.</div>:
-        <div className="table-wrap leave-report-table-wrap"><table className="leave-report-table"><thead><tr><th>Control No.</th><th>Employee</th><th>Leave days*</th><th>O/L</th><th>C/L</th><th>S/L</th><th>Dates · Type · Reason</th></tr></thead><tbody>
-          {leaveReportRows.map(row=><tr key={row.employee.id}><td>{row.employee.employee_code}</td><td className="name-cell">{row.employee.full_name}<small>{row.employee.department||""}</small></td><td><b>{row.dayTotal.toLocaleString("en-US",{maximumFractionDigits:3})}</b><small>{row.items.length} date(s)</small></td><td>{((row.counts["O/L"]||0)+(row.counts["O/L2"]||0)*0.5).toLocaleString("en-US",{maximumFractionDigits:3})}</td><td>{formatLeaveUnits(((row.counts["C/L"]||0)+(row.counts["C/L2"]||0)*0.5+(row.counts.P1||0)*0.125+(row.counts.P2||0)*0.25)*8)}</td><td>{(row.counts["S/L"]||0).toLocaleString("en-US")}</td><td><div className="leave-report-details">{row.items.map(item=>{const reason=(item.note||leaveReportNoteLookup.get(item.employee_id+"|"+item.attendance_date)||"").trim();return <div className="leave-report-detail" key={item.id||item.attendance_date}><b>{item.attendance_date}</b><span className="leave-report-code">{statusCodeLabel(item.status)} · {LABELS[item.status]||item.status}</span><span className="leave-report-reason">{reason||"Reason not recorded"}</span></div>;})}</div></td></tr>)}
+        <div className="table-wrap leave-report-table-wrap"><table className="leave-report-table"><thead><tr><th>Control No.</th><th>Employee</th><th>Leave days*</th><th>O/L</th><th>C/L</th><th>S/L</th><th>Other</th><th>Dates · Type · Reason</th></tr></thead><tbody>
+          {leaveReportRows.map(row=><tr key={row.employee.id}><td>{row.employee.employee_code}</td><td className="name-cell">{row.employee.full_name}<small>{row.employee.department||""}</small></td><td><b>{row.dayTotal.toLocaleString("en-US",{maximumFractionDigits:3})}</b><small>{row.items.length} date(s)</small></td><td>{formatLeaveUnits(((row.counts["O/L"]||0)+(row.counts["O/L2"]||0)*0.5)*8)}</td><td>{formatLeaveUnits(((row.counts["C/L"]||0)+(row.counts["C/L2"]||0)*0.5+(row.counts.P1||0)*0.125+(row.counts.P2||0)*0.25)*8)}</td><td>{formatLeaveUnits((row.counts["S/L"]||0)*8)}</td><td>{formatLeaveUnits(((row.counts["H/L"]||0)+(row.counts["LL/2"]||0))*4)}</td><td><div className="leave-report-details">{row.items.map(item=>{const reason=(item.note||leaveReportNoteLookup.get(item.employee_id+"|"+item.attendance_date)||"").trim();return <div className="leave-report-detail" key={item.id||item.attendance_date}><b>{item.attendance_date}</b><span className="leave-report-code">{statusCodeLabel(item.status)} · {LABELS[item.status]||item.status}</span><span className="leave-report-reason">{reason||"Reason not recorded"}</span></div>;})}</div></td></tr>)}
         </tbody></table></div>}
       </section>}
       {tab==="leave-approval"&&canManage&&<><div className="panel"><h3>Leave Approval · November–December 2026</h3><p className="muted">Only leave and short-leave entries recorded in November and December 2026 are shown here. Verify the physical leave form before approving.</p><div className="approval-summary"><span><b>{approvalWindowRows.filter(a=>a.approval_status==="pending").length}</b> Pending</span><span><b>{approvalWindowRows.filter(a=>a.approval_status==="approved").length}</b> Confirmed</span></div></div><div className="employee-list">{[...approvalWindowRows].sort((a,b)=>{if(a.approval_status!==b.approval_status)return a.approval_status==="pending"?-1:1;return b.attendance_date.localeCompare(a.attendance_date);}).map(a=>{const emp=employeeMap.get(a.employee_id);return <div className="employee-row leave-approval-row" key={a.id}><div><b>{emp?.employee_code||"—"} · {emp?.full_name||"Employee"}</b><small>{a.attendance_date} · {a.attendance_status} · {LABELS[a.attendance_status]||a.attendance_status} · {emp?.department||"—"}</small><span className={"leave-status "+(a.approval_status==="approved"?"approved":"pending")}>{a.approval_status==="approved"?"Confirmed":"Pending — physical form awaited"}</span></div>{a.approval_status==="pending"?<div className="actions"><button className="approve" disabled={busy} onClick={()=>void reviewAttendanceApproval(a.id)}><Check/> Approve</button></div>:<LeaveApprovalMark state="approved"/>}</div>;})}{!approvalWindowRows.length&&<div className="panel muted">No leave entries found for November–December 2026.</div>}</div></>}
