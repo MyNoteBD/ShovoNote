@@ -1517,6 +1517,81 @@ button.note-open{
 .register-table-wrap .status-approval-wrap .leave-proof-mark{pointer-events:none}
 .note-viewer .note-editor-input{width:100%;min-height:120px;box-sizing:border-box;resize:vertical}
 
+
+/* Compact note editor with integrated leave-adjustment fields. */
+.note-form-section{display:flex;flex-direction:column;gap:6px;margin:10px 0}
+.note-field-label{font-size:12px;font-weight:700;color:#34483c}
+.note-reason-input,.note-adjustment-grid input,.note-adjustment-grid select{width:100%;min-width:0;box-sizing:border-box;padding:9px 10px;border:1px solid #d5e0d9;border-radius:8px;background:#fff;color:#20352a;font:inherit;font-size:13px}
+.note-adjustment-box{margin-top:12px;padding:12px;border:1px solid #dce7df;border-radius:10px;background:#f8fbf9}
+.note-adjustment-toggle{display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer}
+.note-adjustment-toggle input{accent-color:#176b50;width:15px;height:15px}
+.note-adjustment-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.note-adjustment-grid label{display:flex;flex-direction:column;gap:5px;min-width:0;font-size:11px;font-weight:700;color:#52665a}
+.note-adjustment-grid label:last-child{grid-column:1/-1}
+.note-adjustment-preview{margin-top:12px;padding:10px;border-radius:8px;background:#edf4ef}
+.note-adjustment-preview b{font-size:11px;color:#315744}
+.note-adjustment-preview p{margin:6px 0 0;font-size:12px;line-height:1.5;color:#294536;overflow-wrap:anywhere}
+@media(max-width:560px){.note-adjustment-grid{grid-template-columns:1fr}.note-adjustment-grid label:last-child{grid-column:auto}}
+
+.note-view-section{display:flex;flex-direction:column;gap:7px;margin:12px 0}
+.note-viewer-text{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55}
+.note-reason-input{min-height:38px}
+
+/* Compact previous/next day controls for attendance and OT entry dates */
+.entry-date-control{display:flex;align-items:center;gap:5px;}
+.entry-date-control input[type="date"]{min-width:0;flex:1;}
+.date-step-button{display:inline-flex;align-items:center;justify-content:center;flex:0 0 30px;width:30px;height:36px;padding:0;border:1px solid var(--border,#d7dce2);border-radius:8px;background:var(--surface,#fff);color:inherit;cursor:pointer;}
+.date-step-button:hover{background:var(--surface-muted,#f1f4f7);}
+
+
+/* Monthly Entry toolbar: align date, bulk status, action and export controls on one baseline. */
+.entry-toolbar-actions{
+  display:flex!important;
+  align-items:flex-end!important;
+  flex-wrap:wrap;
+  gap:10px!important;
+}
+.entry-toolbar-actions>.field{
+  align-self:flex-end!important;
+  justify-content:flex-end!important;
+  gap:5px!important;
+}
+.entry-toolbar-actions>.field:nth-of-type(2)::after{
+  content:"";
+  display:block;
+  height:13px;
+  flex:0 0 13px;
+}
+.entry-toolbar-actions>.field input,
+.entry-toolbar-actions>.field select,
+.entry-toolbar-actions>.bulk-action,
+.entry-toolbar-actions>button:not(.date-step-button){
+  height:40px!important;
+  min-height:40px!important;
+  box-sizing:border-box!important;
+}
+.entry-toolbar-actions .entry-date-control{height:40px;align-items:center}
+.entry-toolbar-actions .date-step-button{height:40px!important;min-height:40px!important}
+.entry-toolbar-actions>.bulk-action{display:inline-flex;align-items:center;justify-content:center}
+@media(max-width:650px){
+  .entry-toolbar-actions{align-items:end!important;row-gap:9px!important}
+  .entry-toolbar-actions>.field input,
+  .entry-toolbar-actions>.field select{height:46px!important;min-height:46px!important}
+  .entry-toolbar-actions .entry-date-control{height:46px}
+  .entry-toolbar-actions .date-step-button{height:46px!important}
+  .entry-toolbar-actions>.bulk-action,
+  .entry-toolbar-actions>button:not(.date-step-button){height:46px!important;min-height:46px!important}
+}
+
+
+/* Snote identity: generated logo and responsive header sizing */
+.topbar .brand{align-items:center;gap:14px}
+.topbar .brand-logo{display:block;width:238px;height:92px;max-width:100%;object-fit:contain;object-position:left center;flex:0 1 auto}
+.topbar .brand-caption{min-width:0}
+.topbar .brand-caption p{margin:0;color:#718096;font-size:11px;font-weight:600;white-space:nowrap}
+@media(max-width:650px){.topbar .brand{gap:7px}.topbar .brand-logo{width:174px;height:68px}.topbar .brand-caption p{font-size:9px;white-space:normal;max-width:115px}}
+@media(max-width:380px){.topbar .brand-logo{width:142px;height:58px}.topbar .brand-caption{display:none}}
+
 /* Monthly register: keep employee names 50% larger even when the register is zoomed out. */
 .register-table-wrap table tbody tr td.name-cell{
   font-size:calc(16.5px / var(--register-zoom-factor, 1))!important;
@@ -1529,12 +1604,3 @@ button.note-open{
   font-weight:600!important;
   line-height:1.05!important;
 }
-
-
-/* Snote identity: generated logo and responsive header sizing */
-.topbar .brand{align-items:center;gap:14px}
-.topbar .brand-logo{display:block;width:238px;height:92px;max-width:100%;object-fit:contain;object-position:left center;flex:0 1 auto}
-.topbar .brand-caption{min-width:0}
-.topbar .brand-caption p{margin:0;color:#718096;font-size:11px;font-weight:600;white-space:nowrap}
-@media(max-width:650px){.topbar .brand{gap:7px}.topbar .brand-logo{width:174px;height:68px}.topbar .brand-caption p{font-size:9px;white-space:normal;max-width:115px}}
-@media(max-width:380px){.topbar .brand-logo{width:142px;height:58px}.topbar .brand-caption{display:none}}
