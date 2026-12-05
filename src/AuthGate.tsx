@@ -127,7 +127,7 @@ export default function AuthGate() {
     </form>
     {!adminMode&&<p className="muted" style={{marginTop:14,fontSize:12}}>First login temporary password: <b>12345678</b></p>}
     <button type="button" className="link-button" onClick={()=>{setError("");setPassword("");setAdminMode(v=>!v);}}>{adminMode?"Employee Login":"Admin Login"}</button>
-    {!adminMode&&<p className="muted" style={{fontSize:12,marginTop:8}}>Forgot your password? Contact your Snote administrator to reset it.</p>}
+    {!adminMode&&<button type="button" className="link-button" onClick={()=>setError("Forgot your password? Please contact the Snote administrator. They can reset it to the temporary password 12345678.")}>Forgot Password?</button>}
   </section></main>;
 
   if(!profile) return <main className="center"><h2>Account profile unavailable</h2><p>{error||"Please contact the administrator."}</p><button onClick={()=>void retry()}>Retry</button><button onClick={()=>void supabase.auth.signOut()}>Sign out</button></main>;
