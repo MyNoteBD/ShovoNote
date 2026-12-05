@@ -508,7 +508,7 @@ export default function App({profile}:{profile:Profile}){
     document.addEventListener("wheel",onWheel,{passive:false});
     return()=>document.removeEventListener("wheel",onWheel);
   },[tab]);
-  useEffect(()=>{const allowed=canSeeAll?["month","year","employees","leaves",...(canManage?["leave-approval"]:[]),...(canSeeAll?["leave-report"]:[]),"calendar","overtime","ot-calendar",...(canManage?["access","backups"]:[])]:["mine","leaves","my-leave-history","overtime"];if(!allowed.includes(tab))setTab(allowed[0]);},[tab,canSeeAll,canManage]);
+  useEffect(()=>{const allowed=canSeeAll?["profile","month","year","employees","leaves",...(canManage?["leave-approval"]:[]),...(canSeeAll?["leave-report"]:[]),"calendar","overtime","ot-calendar",...(canManage?["access","backups"]:[])]:["profile","mine","leaves","my-leave-history","overtime"];if(!allowed.includes(tab))setTab(allowed[0]);},[tab,canSeeAll,canManage]);
   async function setStatus(employeeId:string,date:string,status:string){
     if(!canManage)return;setBusy(true);
     const old=lookup.get(employeeId+"|"+date);
