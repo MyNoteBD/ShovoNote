@@ -1515,3 +1515,15 @@ button.note-open{
 .register-table-wrap .cell-editor .save-cell{min-height:24px;padding:3px 7px;font-size:10px}
 .register-table-wrap .status-approval-wrap .leave-proof-mark{pointer-events:none}
 .note-viewer .note-editor-input{width:100%;min-height:120px;box-sizing:border-box;resize:vertical}
+
+/* Monthly register: enlarge employee names by 50% without scaling department/control/date cells. */
+.register-table-wrap tbody td.name-cell{
+  font-size:16.5px!important;
+  font-weight:800!important;
+  line-height:1.2!important;
+}
+.register-table-wrap tbody td.name-cell small{
+  font-size:8px!important;
+  font-weight:600!important;
+  line-height:1.05!important;
+}
