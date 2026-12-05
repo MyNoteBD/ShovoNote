@@ -252,7 +252,7 @@ export default function App({profile}:{profile:Profile}){
     document.addEventListener("wheel",onWheel,{passive:false});
     return()=>document.removeEventListener("wheel",onWheel);
   },[tab]);
-  useEffect(()=>{const allowed=canSeeAll?["month","year","employees","leaves","leave-approval","calendar","overtime","ot-calendar",...(canManage?["access","backups"]:[])]:["mine","leaves","overtime","ot-calendar"];if(!allowed.includes(tab))setTab(allowed[0]);},[tab,canSeeAll,canManage]);
+  useEffect(()=>{const allowed=canSeeAll?["month","year","employees","leaves",...(canManage?["leave-approval"]:[]),"calendar","overtime","ot-calendar",...(canManage?["access","backups"]:[])]:["mine","leaves","overtime","ot-calendar"];if(!allowed.includes(tab))setTab(allowed[0]);},[tab,canSeeAll,canManage]);
   async function setStatus(employeeId:string,date:string,status:string){
     if(!canManage)return;setBusy(true);
     const old=lookup.get(employeeId+"|"+date);
@@ -492,7 +492,7 @@ export default function App({profile}:{profile:Profile}){
         <div><span>Total Employee</span><strong>{canSeeAll?employees.filter(e=>e.is_active).length:(profile.employee_id?1:0)}</strong></div>
         <div><span>This Month Present</span><strong>{canSeeAll?monthCount("P"):attendance.filter(a=>a.employee_id===profile.employee_id&&a.status==="P"&&a.attendance_date>=first&&a.attendance_date<=last).length}</strong></div>
         <div><span>This Month OT Hours</span><strong>{monthOTTotal.toLocaleString("en-US")}</strong></div>
-        <div><span>Pending Leave </span><strong>{leaves.filter(l=>l.status==="pending"&&(canManage||l.employee_id===profile.employee_id)).length}</strong></div>
+        <div><span>Pending Leave </span><strong>{canManage?attendanceLeaveApprovals.filter(a=>a.approval_status==="pending").length:leaves.filter(l=>l.status==="pending"&&l.employee_id===profile.employee_id).length}</strong></div>
       </section>}
 
       {(tab==="month"||tab==="year")&&<div className="toolbar">
