@@ -1504,3 +1504,14 @@ button.note-open{
   flex:0 0 14px!important;
   margin:0!important;
 }
+
+
+/* Notes open from the status itself; keep the attendance grid free of note icons. */
+.register-table-wrap .status-approval-wrap{cursor:pointer;-webkit-user-select:none;user-select:none;touch-action:manipulation}
+.register-table-wrap .status-approval-wrap:active{filter:brightness(.97)}
+.register-table-wrap .cell-editor .status-approval-wrap{cursor:copy}
+.register-table-wrap .cell-editor .status-approval-wrap select{cursor:pointer}
+.register-table-wrap .cell-editor{gap:4px!important}
+.register-table-wrap .cell-editor .save-cell{min-height:24px;padding:3px 7px;font-size:10px}
+.register-table-wrap .status-approval-wrap .leave-proof-mark{pointer-events:none}
+.note-viewer .note-editor-input{width:100%;min-height:120px;box-sizing:border-box;resize:vertical}
