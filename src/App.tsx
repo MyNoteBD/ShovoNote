@@ -7,7 +7,7 @@ import {
   LogOut, Users, CalendarDays, Download, RefreshCw, Phone, ChevronLeft,
   ChevronRight, Search, Printer, ClipboardList, Shield, HardDrive, Plus,
   Check, X, Pencil, Upload, FileDown, UserRound, CalendarCheck, Clock,
-  Camera, Mail, MapPin, Droplet, Save, UserCircle2
+  Camera, Save, UserCircle2
 } from "lucide-react";
 
 type Employee = {
@@ -1036,7 +1036,7 @@ export default function App({profile}:{profile:Profile}){
           <div className="profile-page-heading"><div><h3>Employee Profile</h3><p className="muted">Keep your essential contact and emergency details up to date for office records.</p></div>{canManage&&<Field label="Select Employee"><select value={activeProfileEmployeeId} onChange={e=>setSelectedProfileEmployeeId(e.target.value)}>{sortEmployees(employees).map(emp=><option key={emp.id} value={emp.id}>{emp.employee_code} · {emp.full_name}</option>)}</select></Field>}</div>
           {!activeProfileEmployee?<div className="muted">This account is not linked to an employee record. Ask the administrator to link your Control Number before creating an employee profile.</div>:<>
             <div className="profile-identity">
-              <div className="profile-avatar">{profileAvatarUrl?<img src={profileAvatarUrl} alt="Employee profile"/>:<span>{activeProfileEmployee.full_name.split(/\\s+/).map(part=>part[0]).slice(0,2).join("").toUpperCase()}</span>}</div>
+              <div className="profile-avatar">{profileAvatarUrl?<img src={profileAvatarUrl} alt="Employee profile"/>:<span>{activeProfileEmployee.full_name.split(/\s+/).map(part=>part[0]).slice(0,2).join("").toUpperCase()}</span>}</div>
               <div className="profile-identity-main"><h2>{activeProfileEmployee.full_name}</h2><b>Control No. {activeProfileEmployee.employee_code}</b><p>{[activeProfileEmployee.designation,activeProfileEmployee.department].filter(Boolean).join(" · ")||"Employee"}</p><small>Joining Date: {activeProfileEmployee.joining_date||"Not recorded"}</small></div>
               {(canManage||profile.role==="staff")&&<label className="profile-photo-button"><Camera size={16}/> {busy?"Please wait…":"Upload Photo"}<input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} hidden onChange={e=>{const file=e.target.files?.[0];if(file)void uploadEmployeeAvatar(file);e.currentTarget.value="";}}/></label>}
             </div>
