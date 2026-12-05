@@ -1709,3 +1709,11 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation-duration:.01ms!important;animation-iteration-count:1!important}
 }
+
+
+/* Employee login and password setup */
+.link-button{display:block;width:100%;margin-top:14px;padding:8px;border:0;background:transparent;color:var(--snote-green,#167653);font-weight:700;cursor:pointer}
+.link-button:hover{text-decoration:underline;background:transparent;box-shadow:none}
+.login-card label{display:flex;flex-direction:column;gap:6px;text-align:left;margin:14px 0;font-size:13px;font-weight:700;color:#34483c}
+.login-card label input{width:100%;box-sizing:border-box;min-height:44px;padding:10px 12px;border:1px solid #d5e2dc;border-radius:9px;font:inherit;font-weight:500}
+.login-card .muted{color:#71847a}
