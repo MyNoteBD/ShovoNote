@@ -123,7 +123,7 @@ export default function AuthGate() {
     }
   }
 
-  if(loading) return <main className="auth-check-surface" role="status" aria-live="polite"><section className="startup-card"><div className="brand-mark">S</div><h1>Snote</h1><p>Preparing your secure workspace</p><div className="spinner" aria-hidden="true"/><small>Checking your sign-in session. This usually takes a few seconds.</small></section></main>;
+  if(loading) return <main className="auth-check-surface" role="status" aria-live="polite"><section className="startup-card"><img className="startup-logo" src="/snote-logo.svg" alt="Snote"/><div className="startup-progress" aria-hidden="true"><span/></div><h1>Snote</h1><p>Preparing your secure workspace</p><small>Securing your session and loading your workspace…</small></section></main>;
 
   if(!session) return <main className="login"><section className="login-card">
     <div className="brand-mark">S</div><h1>Snote</h1><p>Employee Attendance System</p>
