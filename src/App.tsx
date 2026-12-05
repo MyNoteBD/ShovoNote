@@ -433,7 +433,7 @@ export default function App({profile}:{profile:Profile}){
     if(!canManage)return;setBusy(true);
     const {data:allDailyNotes,error:notesError}=await supabase.from("attendance_daily_notes").select("*");
     if(notesError){message("Daily notes backup: "+notesError.message,true);setBusy(false);return;}
-    const payload={app:"Employee Attendance System",version:1,created_at:new Date().toISOString(),organization_id:profile.organization_id,employees,attendance,attendance_daily_notes:allDailyNotes||[],overtime_entries:overtimeEntries,leave_requests:leaves,calendar_events:events};
+    const payload={app:"Employee Attendance System",version:1,created_at:new Date().toISOString(),organization_id:profile.organization_id,employees,attendance,attendance_daily_notes:allDailyNotes||[],overtime_entries:overtimeEntries,leave_requests:leaves,attendance_leave_approvals:attendanceLeaveApprovals,calendar_events:events};
     const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});
     const fileName="attendance-backup-"+today()+".json";
     const path=profile.organization_id+"/"+Date.now()+"-"+fileName;
@@ -455,7 +455,7 @@ export default function App({profile}:{profile:Profile}){
     try{
       const raw=JSON.parse(await file.text());
       if(raw.organization_id!==profile.organization_id)throw new Error("This   ।");
-      const groups:[string,any[]][]=[["employees",raw.employees||[]],["attendance",raw.attendance||[]],["attendance_monthly_notes",raw.attendance_monthly_notes||[]],["attendance_daily_notes",raw.attendance_daily_notes||[]],["overtime_entries",raw.overtime_entries||[]],["leave_requests",raw.leave_requests||[]],["calendar_events",raw.calendar_events||[]]];
+      const groups:[string,any[]][]=[["employees",raw.employees||[]],["attendance",raw.attendance||[]],["attendance_leave_approvals",raw.attendance_leave_approvals||[]],["attendance_monthly_notes",raw.attendance_monthly_notes||[]],["attendance_daily_notes",raw.attendance_daily_notes||[]],["overtime_entries",raw.overtime_entries||[]],["leave_requests",raw.leave_requests||[]],["calendar_events",raw.calendar_events||[]]];
       for(const [table,rows] of groups){
         if(!rows.length)continue;
         const safe=rows.map(row=>{const copy={...row};delete copy.created_at;return copy;});
