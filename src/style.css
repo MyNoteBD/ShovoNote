@@ -1535,3 +1535,9 @@ button.note-open{
 .note-view-section{display:flex;flex-direction:column;gap:7px;margin:12px 0}
 .note-viewer-text{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55}
 .note-reason-input{min-height:38px}
+
+/* Compact previous/next day controls for attendance and OT entry dates */
+.entry-date-control{display:flex;align-items:center;gap:5px;}
+.entry-date-control input[type="date"]{min-width:0;flex:1;}
+.date-step-button{display:inline-flex;align-items:center;justify-content:center;flex:0 0 30px;width:30px;height:36px;padding:0;border:1px solid var(--border,#d7dce2);border-radius:8px;background:var(--surface,#fff);color:inherit;cursor:pointer;}
+.date-step-button:hover{background:var(--surface-muted,#f1f4f7);}
