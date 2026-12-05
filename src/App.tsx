@@ -84,6 +84,7 @@ const NOTE_REASON_GROUPS = [
 const NOTE_REASON_GROUP_LABELS:string[] = NOTE_REASON_GROUPS.map(group=>group.label);
 const NOTE_REASON_SUB_OPTIONS:Record<string,readonly string[]> = Object.fromEntries(NOTE_REASON_GROUPS.map(group=>[group.label,group.options]));
 function parseReasonSelection(value:string){
+  if(!value)return {group:"",sub:"",other:""};
   const separator=" — ";
   const index=value.indexOf(separator);
   if(index>=0){
