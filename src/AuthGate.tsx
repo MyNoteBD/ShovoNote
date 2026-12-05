@@ -13,7 +13,7 @@ export type Profile = {
 
 function withTimeout<T>(promise:Promise<T>,ms=12000):Promise<T>{
   let timer:number;
-  return Promise.race([promise,new Promise<T>((_,reject)=>{timer=window.setTimeout(()=>reject(new Error("সংযোগ স্থাপনে বেশি সময় লাগছে। অনুগ্রহ করে আবার চেষ্টা করুন।")),ms);})]).finally(()=>window.clearTimeout(timer));
+  return Promise.race([promise,new Promise<T>((_,reject)=>{timer=window.setTimeout(()=>reject(new Error("Secure connection is taking longer than expected. Please retry.")),ms);})]).finally(()=>window.clearTimeout(timer));
 }
 
 export default function AuthGate() {
@@ -58,7 +58,7 @@ export default function AuthGate() {
       if(error) throw error;
       if(active) await withTimeout(load(data.session),15000);
     }).catch(err=>{
-      if(active){setError(err instanceof Error?err.message:"সংযোগ স্থাপন করা যাচ্ছে না। আবার চেষ্টা করুন।");setLoading(false);}
+      if(active){setError(err instanceof Error?err.message:"Secure connection unavailable. Please retry.");setLoading(false);}
     });
     const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,s)=>{
       if(active) void withTimeout(load(s),15000).catch(err=>{
@@ -123,7 +123,7 @@ export default function AuthGate() {
     }
   }
 
-  if(loading) return <main className="auth-check-surface" role="status" aria-live="polite"><section className="startup-card"><div className="brand-mark">S</div><h1>Snote</h1><p>ওয়েবসাইট চালু হচ্ছে</p><div className="spinner" aria-hidden="true"/><small>নিরাপদ সংযোগ স্থাপন করা হচ্ছে। অনুগ্রহ করে অপেক্ষা করুন।</small></section></main>;
+  if(loading) return <main className="auth-check-surface" role="status" aria-live="polite"><section className="startup-card"><div className="brand-mark">S</div><h1>Snote</h1><p>Preparing your secure workspace</p><div className="spinner" aria-hidden="true"/><small>Checking your sign-in session. This usually takes a few seconds.</small></section></main>;
 
   if(!session) return <main className="login"><section className="login-card">
     <div className="brand-mark">S</div><h1>Snote</h1><p>Employee Attendance System</p>
@@ -135,7 +135,7 @@ export default function AuthGate() {
       </>}
       <label>Password<input type="password" value={password} onChange={e=>setPassword(e.target.value)} required autoComplete="current-password" placeholder="Enter your password"/></label>
       {error&&<div className="error" role="alert">{error}</div>}
-      {error.includes("taking longer")&&<button type="button" className="secondary wide" onClick={()=>void retry()}>আবার চেষ্টা করুন</button>}
+      {error.includes("taking longer")&&<button type="button" className="secondary wide" onClick={()=>void retry()}>Retry Secure Connection</button>}
       <button className="primary wide" disabled={busy}>{busy?"Please wait…":"Sign in"}</button>
     </form>
     {!adminMode&&<p className="muted" style={{marginTop:14,fontSize:12}}>First login temporary password: <b>12345678</b></p>}
