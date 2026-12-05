@@ -39,6 +39,9 @@ const WEEKDAYS = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
 const weekday = (date:string) => WEEKDAYS[new Date(date+"T00:00:00").getDay()];
 const dateKey = (d:Date) => d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
 const today = () => dateKey(new Date());
+const PREVIEW_MODE = import.meta.env.VITE_PREVIEW_MODE === "true";
+function previewNoteCacheKey(userId:string,organizationId:string){return "shovonote:preview-notes:v1:"+organizationId+":"+userId;}
+
 const statusCodeLabel=(s:string)=>s==="O/L2"?"1/2 O/L":s==="C/L2"?"1/2 C/L":s;
 const sortEmployees = (rows:Employee[]) => [...rows].sort((a,b)=>{
   const x=Number(a.employee_code),y=Number(b.employee_code);
@@ -72,6 +75,81 @@ function LeaveApprovalMark({state}:{state:string}){
 function Field({label,children}:{label:string;children:ReactNode}){
   return <label className="field"><span>{label}</span>{children}</label>;
 }
+const NOTE_REASON_GROUPS = [
+  {label:"Illness",options:["Fever","Headache","Stomach Problem","Viral Infection","Physical Weakness","Medical Checkup","Doctor Appointment","Hospital Visit","Other Illness"]},
+  {label:"Family Emergency",options:["Father Illness","Mother Illness","Spouse Illness","Child Illness","Other Family Member Illness","Family Medical Emergency","Death in Family","Funeral Ceremony","Other Family Emergency"]},
+  {label:"Ceremony",options:["Own Marriage Ceremony","Relative's Wedding Ceremony","Family Invitation","Religious Ceremony","Social Event","Other Ceremony"]},
+  {label:"Others",options:["Late Arrival","Urgent Household Work","Childcare","Other Specific Reason"]}
+] as const;
+const NOTE_REASON_GROUP_LABELS:string[] = NOTE_REASON_GROUPS.map(group=>group.label);
+const NOTE_REASON_SUB_OPTIONS:Record<string,readonly string[]> = Object.fromEntries(NOTE_REASON_GROUPS.map(group=>[group.label,group.options]));
+function parseReasonSelection(value:string){
+  if(!value)return {group:"",sub:"",other:""};
+  const separator=" — ";
+  const index=value.indexOf(separator);
+  if(index>=0){
+    const group=value.slice(0,index);
+    const rawSub=value.slice(index+separator.length);
+    const customIndex=rawSub.indexOf(": ");
+    const sub=customIndex>=0?rawSub.slice(0,customIndex):rawSub;
+    const other=customIndex>=0?rawSub.slice(customIndex+2):"";
+    if(NOTE_REASON_GROUP_LABELS.includes(group))return {group,sub,other};
+  }
+  const legacy:Record<string,{group:string;sub:string;other:string}> = {
+    "Personal Reason":{group:"Others",sub:"Other Specific Reason",other:"Personal Reason"},
+    "Medical Reason":{group:"Illness",sub:"Other Illness",other:""},
+    "অসুস্থতা":{group:"Illness",sub:"Other Illness",other:""},
+    "অনুষ্ঠান":{group:"Ceremony",sub:"Other Ceremony",other:""},
+    "Family Emergency":{group:"Family Emergency",sub:"Other Family Emergency",other:""},
+    "Transportation Problem":{group:"Others",sub:"Other Specific Reason",other:"Transportation Problem"},
+    "Late Arrival":{group:"Others",sub:"Late Arrival",other:""},
+    "Early Departure":{group:"Others",sub:"Other Specific Reason",other:"Early Departure"},
+    "Official Work":{group:"Others",sub:"Other Specific Reason",other:"Official Work"},
+    "Other":{group:"Others",sub:"Other Specific Reason",other:""}
+  };
+  return legacy[value]||{group:"Others",sub:"Other Specific Reason",other:value||""};
+}
+type DailyNoteMeta = { noteText:string; reason:string; adjustmentEnabled:boolean; leaveDate:string; dutyDate:string; duration:string };
+const NOTE_META_MARKER = "\n\n<!--SHOVONOTE_ADJUSTMENT:";
+function parseDailyNote(raw:string):DailyNoteMeta{
+  const match=raw.match(/\n\n<!--SHOVONOTE_ADJUSTMENT:([\s\S]*?)-->$/);
+  if(match){
+    try{
+      const meta=JSON.parse(decodeURIComponent(match[1])) as DailyNoteMeta;
+      return {noteText:meta.noteText||"",reason:meta.reason||"",adjustmentEnabled:!!meta.adjustmentEnabled,leaveDate:meta.leaveDate||"",dutyDate:meta.dutyDate||"",duration:meta.duration||"1"};
+    }catch{/* retain the original note if metadata is malformed */}
+  }
+  return {noteText:raw||"",reason:"",adjustmentEnabled:false,leaveDate:"",dutyDate:"",duration:"1"};
+}
+function formatLeaveDate(value:string){
+  if(!value)return "";
+  const [year,month,day]=value.split("-").map(Number);
+  if(!year||!month||!day)return value;
+  return new Date(year,month-1,day).toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"});
+}
+function formatAdjustmentDate(value:string){
+  if(!value)return "";
+  return new Date(value+"T00:00:00").toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"});
+}
+function adjustmentLabel(duration:string){
+  if(duration==="1")return "1-Hour Short Leave";
+  if(duration==="2")return "2-Hour Short Leave";
+  if(duration==="4")return "Half-Day Leave";
+  return "Full-Day Leave";
+}
+function adjustmentSentence(employee:string,controlNo:string,leaveDate:string,dutyDate:string,duration:string){
+  if(!leaveDate||!dutyDate)return "";
+  return employee+" ("+controlNo+"): "+formatAdjustmentDate(leaveDate)+" – "+adjustmentLabel(duration)+" Adjustment Against Duty Worked on "+formatAdjustmentDate(dutyDate)+".";
+}
+function displayDailyNote(raw:string){
+  const marker=raw.lastIndexOf(NOTE_META_MARKER);
+  return (marker>=0?raw.slice(0,marker):raw).trim();
+}
+function serializeDailyNote(meta:DailyNoteMeta,employee:string,controlNo:string){
+  const visible=[meta.noteText.trim(),meta.reason.trim()?"Reason: "+meta.reason.trim():"",meta.adjustmentEnabled&&meta.leaveDate&&meta.dutyDate?"Adjustment: "+adjustmentSentence(employee,controlNo,meta.leaveDate,meta.dutyDate,meta.duration):""].filter(Boolean).join("\n\n");
+  const data=encodeURIComponent(JSON.stringify(meta));
+  return visible+NOTE_META_MARKER+data+"-->";
+}
 export default function App({profile}:{profile:Profile}){
   const canManage=["owner","admin"].includes(profile.role);
   const canSeeAll=["owner","admin","viewer"].includes(profile.role);
@@ -80,6 +158,14 @@ export default function App({profile}:{profile:Profile}){
   const [attendance,setAttendance]=useState<Attendance[]>(cacheSeed?.attendance||[]);
   const [dailyNotes,setDailyNotes]=useState<DailyNote[]>(cacheSeed?.dailyNotes||[]);
   const [draftDailyNotes,setDraftDailyNotes]=useState<Record<string,string>>({});
+  const [noteReason,setNoteReason]=useState("");
+  const [noteSubReason,setNoteSubReason]=useState("");
+  const [noteReasonOther,setNoteReasonOther]=useState("");
+  const [noteEditMode,setNoteEditMode]=useState(false);
+  const [adjustmentEnabled,setAdjustmentEnabled]=useState(false);
+  const [adjustmentLeaveDate,setAdjustmentLeaveDate]=useState("");
+  const [adjustmentDutyDate,setAdjustmentDutyDate]=useState("");
+  const [adjustmentDuration,setAdjustmentDuration]=useState("1");
   const [overtimeEntries,setOvertimeEntries]=useState<OvertimeEntry[]>(cacheSeed?.overtimeEntries||[]);
   const [draftOT,setDraftOT]=useState<Record<string,string>>({});
   const [leaves,setLeaves]=useState<Leave[]>(cacheSeed?.leaves||[]);
@@ -98,7 +184,7 @@ export default function App({profile}:{profile:Profile}){
   const [search,setSearch]=useState("");
   const [notice,setNotice]=useState("");
   const [noticeError,setNoticeError]=useState(false);
-  const [selectedDate,setSelectedDate]=useState(()=>{try{return localStorage.getItem("shovonote:last-date:"+profile.user_id)||today();}catch{return today();}});
+  const [selectedDate,setSelectedDate]=useState(()=>today());
   const [draftStatuses,setDraftStatuses]=useState<Record<string,string>>({});
   const [expandedCalendarEmployee,setExpandedCalendarEmployee]=useState<string|null>(()=>{try{return localStorage.getItem("shovonote:expanded-calendar-employee:"+profile.user_id)||null;}catch{return null;}});
   const [noteViewer,setNoteViewer]=useState<{employee:string;date:string;note:string}|null>(null);
@@ -199,7 +285,21 @@ export default function App({profile}:{profile:Profile}){
     let refreshOk=true;
     if(empRes.error){message("Employee: "+empRes.error.message,true);refreshOk=false;}else{const sorted=sortEmployees((empRes.data||[]) as Employee[]);setEmployees(sorted);if(!selectedEmployee&&sorted[0])setSelectedEmployee(profile.employee_id||sorted[0].id);}
     if(attRes.error){message("Attendance: "+attRes.error.message,true);refreshOk=false;}else setAttendance(attRes.rows);
-    if(noteRes.error){message("Daily Notes: "+noteRes.error.message,true);refreshOk=false;}else{const rows=(noteRes.data||[]) as DailyNote[];setDailyNotes(rows);setDraftDailyNotes(Object.fromEntries(rows.map(n=>[n.employee_id+"|"+n.note_date,n.note||""])));}
+    if(noteRes.error){message("Daily Notes: "+noteRes.error.message,true);refreshOk=false;}else{
+      const rows=[...((noteRes.data||[]) as DailyNote[])];
+      if(PREVIEW_MODE){
+        try{
+          const local=JSON.parse(localStorage.getItem(previewNoteCacheKey(profile.user_id,profile.organization_id))||"{}") as Record<string,string|null>;
+          for(const [key,note] of Object.entries(local)){
+            const [employee_id,note_date]=key.split("|");
+            const index=rows.findIndex(n=>n.employee_id===employee_id&&n.note_date===note_date);
+            if(note===null){if(index>=0)rows.splice(index,1);}
+            else{const row:DailyNote={id:index>=0?rows[index].id:"preview-"+key,employee_id,note_date,note};if(index>=0)rows[index]=row;else rows.push(row);}
+          }
+        }catch{/* ignore malformed preview-only local note data */}
+      }
+      setDailyNotes(rows);setDraftDailyNotes(Object.fromEntries(rows.map(n=>[n.employee_id+"|"+n.note_date,n.note||""])));
+    }
     if(otRes.error){message("OT Data: "+otRes.error.message,true);refreshOk=false;}else setOvertimeEntries(otRes.rows);
     if(leaveRes.error){message("Leave Data: "+leaveRes.error.message,true);refreshOk=false;}else setLeaves((leaveRes.data||[]) as Leave[]);
     if(approvalRes.error){message("Leave Approval: "+approvalRes.error.message,true);refreshOk=false;}else setAttendanceLeaveApprovals(approvalRes.rows);
@@ -237,7 +337,9 @@ export default function App({profile}:{profile:Profile}){
       .finally(()=>{if(!cancelled)setLeaveReportLoading(false);});
     return ()=>{cancelled=true;};
   },[tab,leaveReportYear,profile.user_id,canSeeAll]);
-  useEffect(()=>{try{localStorage.setItem("shovonote:last-tab:"+profile.user_id,tab);localStorage.setItem("shovonote:last-month:"+profile.user_id,dateKey(new Date(year,month.getMonth(),1)));localStorage.setItem("shovonote:last-date:"+profile.user_id,selectedDate);localStorage.setItem("shovonote:expanded-calendar-employee:"+profile.user_id,expandedCalendarEmployee||"");}catch{/* Browser storage may be unavailable; keep the current session working. */}},[tab,year,month.getMonth(),selectedDate,expandedCalendarEmployee,profile.user_id]);
+  useEffect(()=>{try{localStorage.setItem("shovonote:last-tab:"+profile.user_id,tab);localStorage.setItem("shovonote:last-month:"+profile.user_id,dateKey(new Date(year,month.getMonth(),1)));localStorage.setItem("shovonote:expanded-calendar-employee:"+profile.user_id,expandedCalendarEmployee||"");}catch{/* Browser storage may be unavailable; keep the current session working. */}},[tab,year,month.getMonth(),expandedCalendarEmployee,profile.user_id]);
+  useEffect(()=>{const now=new Date();const midnight=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1);const timer=window.setTimeout(()=>{const current=today();setSelectedDate(current);const d=new Date(current+"T00:00:00");setMonth(new Date(d.getFullYear(),d.getMonth(),1));},midnight.getTime()-now.getTime()+50);return ()=>window.clearTimeout(timer);},[selectedDate]);
+  function shiftSelectedDate(offset:number){const d=new Date(selectedDate+"T00:00:00");d.setDate(d.getDate()+offset);const next=dateKey(d);setSelectedDate(next);setMonth(new Date(d.getFullYear(),d.getMonth(),1));}
   const scrollRestorePending=useRef(true);
   const restoreScrollRef=useRef<()=>void>(()=>{});
   useEffect(()=>{
@@ -300,25 +402,24 @@ export default function App({profile}:{profile:Profile}){
   },[busy,profile.user_id,employees.length,attendance.length]);
   useEffect(()=>{
     const onWheel=(event:WheelEvent)=>{
-      if(Math.abs(event.deltaY)<1)return;
-      if(event.shiftKey){
-        const tables=Array.from(document.querySelectorAll<HTMLElement>(".table-wrap")).filter(el=>el.scrollWidth>el.clientWidth+4&&el.getBoundingClientRect().height>0);
-        if(!tables.length)return;
-        const active=tables.find(el=>{const r=el.getBoundingClientRect();return r.top<window.innerHeight&&r.bottom>0;})||tables[0];
-        active.scrollLeft+=event.deltaY;
-        event.preventDefault();
-        return;
-      }
-      const target=event.target as HTMLElement|null;
+      const target=event.target instanceof Element?event.target:null;
       const register=target?.closest<HTMLElement>(".register-table-wrap");
-      if(!register)return;
-      const maxScroll=register.scrollHeight-register.clientHeight;
-      const atTop=register.scrollTop<=0;
-      const atBottom=register.scrollTop>=maxScroll-1;
-      if(maxScroll>1&&((event.deltaY<0&&atTop)||(event.deltaY>0&&atBottom))){
-        window.scrollBy({top:event.deltaY,left:0,behavior:"smooth"});
-        event.preventDefault();
+      if(register&&Math.abs(event.deltaY)>0){
+        const maxScroll=register.scrollHeight-register.clientHeight;
+        const atTop=register.scrollTop<=0;
+        const atBottom=register.scrollTop>=maxScroll-1;
+        if(maxScroll>1&&((event.deltaY<0&&atTop)||(event.deltaY>0&&atBottom))){
+          window.scrollBy({top:event.deltaY,left:0,behavior:"smooth"});
+          event.preventDefault();
+          return;
+        }
       }
+      if(!event.shiftKey||Math.abs(event.deltaY)<1)return;
+      const tables=Array.from(document.querySelectorAll<HTMLElement>(".table-wrap")).filter(el=>el.scrollWidth>el.clientWidth+4&&el.getBoundingClientRect().height>0);
+      if(!tables.length)return;
+      const active=tables.find(el=>{const r=el.getBoundingClientRect();return r.top<window.innerHeight&&r.bottom>0;})||tables[0];
+      active.scrollLeft+=event.deltaY;
+      event.preventDefault();
     };
     document.addEventListener("wheel",onWheel,{passive:false});
     return()=>document.removeEventListener("wheel",onWheel);
@@ -335,8 +436,51 @@ export default function App({profile}:{profile:Profile}){
     setBusy(false);
   }
   function stageStatus(employeeId:string,date:string,status:string){setDraftStatuses(prev=>({...prev,[employeeId+"|"+date]:status}));}
+  function openNoteEditor(employeeId:string,employee:string,date:string){
+    const saved=dailyNotes.find(n=>n.employee_id===employeeId&&n.note_date===date)?.note||"";
+    const meta=parseDailyNote(saved);
+    const key=employeeId+"|"+date;
+    setDraftDailyNotes(prev=>({...prev,[key]:meta.noteText}));
+    const reasonSelection=parseReasonSelection(meta.reason);
+    setNoteReason(reasonSelection.group);
+    setNoteSubReason(reasonSelection.sub);
+    setNoteReasonOther(reasonSelection.other);
+    setNoteEditMode(false);
+    setAdjustmentEnabled(meta.adjustmentEnabled);
+    setAdjustmentLeaveDate(meta.leaveDate||date);
+    setAdjustmentDutyDate(meta.dutyDate||"");
+    setAdjustmentDuration(meta.duration||"1");
+    setNoteEditor({employeeId,employee,date});
+  }
   async function saveDailyNote(employeeId:string,date:string){
-    if(!canManage)return;const key=employeeId+"|"+date;const note=(draftDailyNotes[key]||"").trim();const existing=dailyNotes.find(n=>n.employee_id===employeeId&&n.note_date===date);setBusy(true);
+    if(!canManage)return;
+    const key=employeeId+"|"+date;
+    const employee=employeeMap.get(employeeId);
+    if(noteReason&&!noteSubReason){message("Select a Sub Reason.",true);return;}
+    const selectedSubReason=noteSubReason.trim();
+    const reasonText=noteReason?(noteReason+" — "+selectedSubReason+(selectedSubReason.startsWith("Other")&&noteReasonOther.trim()?": "+noteReasonOther.trim():"")):"";
+    const meta:DailyNoteMeta={noteText:(draftDailyNotes[key]||"").trim(),reason:reasonText,adjustmentEnabled,leaveDate:adjustmentLeaveDate,dutyDate:adjustmentDutyDate,duration:adjustmentDuration};
+    if(adjustmentEnabled&&(!meta.leaveDate||!meta.dutyDate)){message("Select both Leave Date and Duty Date for the adjustment.",true);return;}
+    const hasContent=!!(meta.noteText||meta.reason||meta.adjustmentEnabled);
+    const note=hasContent?serializeDailyNote(meta,employee?.full_name||noteEditor?.employee||"",employee?.employee_code||""):"";
+    const existing=dailyNotes.find(n=>n.employee_id===employeeId&&n.note_date===date);
+    if(existing?.note===note){setNoteEditor(null);return;}
+    if(PREVIEW_MODE){
+      try{
+        const storageKey=previewNoteCacheKey(profile.user_id,profile.organization_id);
+        const local=JSON.parse(localStorage.getItem(storageKey)||"{}") as Record<string,string|null>;
+        local[key]=note||null;
+        localStorage.setItem(storageKey,JSON.stringify(local));
+        setDailyNotes(prev=>{
+          const next=prev.filter(n=>!(n.employee_id===employeeId&&n.note_date===date));
+          return note?[...next,{id:"preview-"+key,employee_id:employeeId,note_date:date,note}]:next;
+        });
+        message("Preview note saved locally. Production database was not changed.");
+        setNoteEditor(null);
+      }catch(err){message(err instanceof Error?err.message:"Could not save preview note locally.",true);}
+      return;
+    }
+    setBusy(true);
     const result=note
       ? await supabase.from("attendance_daily_notes").upsert({organization_id:profile.organization_id,employee_id:employeeId,note_date:date,note,updated_by:profile.user_id,updated_at:new Date().toISOString()},{onConflict:"organization_id,employee_id,note_date"})
       : existing?await supabase.from("attendance_daily_notes").delete().eq("id",existing.id):{error:null};
@@ -575,12 +719,12 @@ export default function App({profile}:{profile:Profile}){
 
       {(tab==="month"||tab==="year")&&<div className="toolbar">
         <div className="month-nav"><button onClick={()=>setMonth(new Date(year,month.getMonth()-1,1))}><ChevronLeft/></button><b>{MONTHS[month.getMonth()]} {year}</b><button onClick={()=>setMonth(new Date(year,month.getMonth()+1,1))}><ChevronRight/></button></div>
-        <div className="actions">{tab==="month"&&<label className="register-zoom-control"><span>Zoom <b>{registerZoom}%</b></span><input aria-label="Monthly register zoom" type="range" min="50" max="100" step="5" value={registerZoom} onChange={e=>{const value=Number(e.target.value);setRegisterZoom(value);try{localStorage.setItem("shovonote:register-zoom:"+profile.user_id,String(value));}catch{}}}/></label>}{canManage&&tab==="month"&&<><Field label="Entry "><input type="date" value={selectedDate} onChange={e=>{setSelectedDate(e.target.value);const d=new Date(e.target.value+"T00:00:00");setMonth(new Date(d.getFullYear(),d.getMonth(),1));}}/><small className="weekday-hint">{weekday(selectedDate)}day</small></Field><Field label="All  "><select value={bulkStatus} onChange={e=>setBulkStatus(e.target.value)}>{STATUSES.map(s=><option key={s} value={s}>{s} · {LABELS[s]}</option>)}</select></Field><button className="primary bulk-action" onClick={()=>void updateAll(bulkStatus)} disabled={busy}>Update All Status</button></>}<button onClick={exportMonthExcel}><FileDown/> Excel</button><button onClick={exportMonthPdf}><Printer/> PDF</button></div>
+        <div className="actions entry-toolbar-actions">{tab==="month"&&<label className="register-zoom-control"><span>Zoom <b>{registerZoom}%</b></span><input aria-label="Monthly register zoom" type="range" min="50" max="100" step="5" value={registerZoom} onChange={e=>{const value=Number(e.target.value);setRegisterZoom(value);try{localStorage.setItem("shovonote:register-zoom:"+profile.user_id,String(value));}catch{}}}/></label>}{canManage&&tab==="month"&&<><Field label="Entry "><div className="entry-date-control"><button type="button" className="date-step-button" aria-label="Previous day" title="Previous day" onClick={()=>shiftSelectedDate(-1)}><ChevronLeft size={17}/></button><input type="date" value={selectedDate} onChange={e=>{if(!e.target.value)return;setSelectedDate(e.target.value);const d=new Date(e.target.value+"T00:00:00");setMonth(new Date(d.getFullYear(),d.getMonth(),1));}}/><button type="button" className="date-step-button" aria-label="Next day" title="Next day" onClick={()=>shiftSelectedDate(1)}><ChevronRight size={17}/></button></div><small className="weekday-hint">{weekday(selectedDate)}day</small></Field><Field label="All  "><select value={bulkStatus} onChange={e=>setBulkStatus(e.target.value)}>{STATUSES.map(s=><option key={s} value={s}>{s} · {LABELS[s]}</option>)}</select></Field><button className="primary bulk-action" onClick={()=>void updateAll(bulkStatus)} disabled={busy}>Update All Status</button></>}<button onClick={exportMonthExcel}><FileDown/> Excel</button><button onClick={exportMonthPdf}><Printer/> PDF</button></div>
       </div>}
-      {tab==="overtime"&&<><div className="toolbar"><div className="month-nav"><button onClick={()=>setMonth(new Date(year,month.getMonth()-1,1))}><ChevronLeft/></button><b>{MONTHS[month.getMonth()]} {year} · OT</b><button onClick={()=>setMonth(new Date(year,month.getMonth()+1,1))}><ChevronRight/></button></div><div className="actions">{canManage&&<><Field label="OT Entry "><input type="date" value={selectedDate} onChange={e=>{setSelectedDate(e.target.value);const d=new Date(e.target.value+"T00:00:00");setMonth(new Date(d.getFullYear(),d.getMonth(),1));}}/><small className="weekday-hint">{weekday(selectedDate)}day</small></Field><Field label="All OT Hours"><select value={bulkOTHours} onChange={e=>setBulkOTHours(e.target.value)}><option value="0">No OT (0 Hours)</option>{Array.from({length:48},(_,i)=>(i+1)*0.5).map(h=><option key={h} value={h}>{h} Hours</option>)}</select></Field><button className="primary bulk-action" onClick={()=>void updateAllOT()} disabled={busy}>Update All</button></>}<button onClick={exportOTMonth}><Download/> CSV</button></div></div><div className="ot-summary"><strong> Total OT: {monthOTTotal.toLocaleString("en-US")} Hours</strong><span>Selected : {selectedDate}</span></div><div className="table-wrap"><table><thead><tr><th>Control No</th><th> Name</th>{days.map(d=>{const date=dateKey(new Date(year,month.getMonth(),d));return <th key={d} className={date===selectedDate?"selected-date-head":""}><span className={"weekday-head "+(new Date(date+"T00:00:00").getDay()===5?"friday-label":"")}>{weekday(date)}</span><b>{d}</b></th>;})}<th>Total OT Hours</th></tr></thead><tbody>{filtered.map(emp=><tr key={emp.id}><td>{emp.employee_code}</td><td className="name-cell">{emp.full_name}<small>{emp.department||""}</small></td>{days.map(d=>{const date=dateKey(new Date(year,month.getMonth(),d));const key=emp.id+"|"+date;const entry=overtimeLookup.get(key);const draft=draftOT[key];const selected=date===selectedDate;return <td key={d} className={selected?"selected-date-cell":""}>{selected&&canManage?<div className="cell-editor"><input className="status ot-hour-input" type="number" min="0" max="24" step="0.25" placeholder="h" value={draft===undefined?(entry?String(entry.hours):""):draft} disabled={busy} onChange={e=>setDraftOT(prev=>({...prev,[key]:e.target.value}))}/><button className="save-cell" disabled={busy||draft===undefined} onClick={()=>void saveOvertime(emp.id,date,draft)}>Save</button></div>:<span className="ot-hour-value">{entry?Number(entry.hours).toLocaleString("en-US")+"h":""}</span>}</td>;})}<td>{overtimeEntries.filter(o=>o.employee_id===emp.id&&o.overtime_date>=first&&o.overtime_date<=last).reduce((sum,o)=>sum+Number(o.hours||0),0).toLocaleString("en-US")} h</td></tr>)}</tbody></table></div></>}
+      {tab==="overtime"&&<><div className="toolbar"><div className="month-nav"><button onClick={()=>setMonth(new Date(year,month.getMonth()-1,1))}><ChevronLeft/></button><b>{MONTHS[month.getMonth()]} {year} · OT</b><button onClick={()=>setMonth(new Date(year,month.getMonth()+1,1))}><ChevronRight/></button></div><div className="actions">{canManage&&<><Field label="OT Entry "><div className="entry-date-control"><button type="button" className="date-step-button" aria-label="Previous day" title="Previous day" onClick={()=>shiftSelectedDate(-1)}><ChevronLeft size={17}/></button><input type="date" value={selectedDate} onChange={e=>{if(!e.target.value)return;setSelectedDate(e.target.value);const d=new Date(e.target.value+"T00:00:00");setMonth(new Date(d.getFullYear(),d.getMonth(),1));}}/><button type="button" className="date-step-button" aria-label="Next day" title="Next day" onClick={()=>shiftSelectedDate(1)}><ChevronRight size={17}/></button></div><small className="weekday-hint">{weekday(selectedDate)}day</small></Field><Field label="All OT Hours"><select value={bulkOTHours} onChange={e=>setBulkOTHours(e.target.value)}><option value="0">No OT (0 Hours)</option>{Array.from({length:48},(_,i)=>(i+1)*0.5).map(h=><option key={h} value={h}>{h} Hours</option>)}</select></Field><button className="primary bulk-action" onClick={()=>void updateAllOT()} disabled={busy}>Update All</button></>}<button onClick={exportOTMonth}><Download/> CSV</button></div></div><div className="ot-summary"><strong> Total OT: {monthOTTotal.toLocaleString("en-US")} Hours</strong><span>Selected : {selectedDate}</span></div><div className="table-wrap"><table><thead><tr><th>Control No</th><th> Name</th>{days.map(d=>{const date=dateKey(new Date(year,month.getMonth(),d));return <th key={d} className={date===selectedDate?"selected-date-head":""}><span className={"weekday-head "+(new Date(date+"T00:00:00").getDay()===5?"friday-label":"")}>{weekday(date)}</span><b>{d}</b></th>;})}<th>Total OT Hours</th></tr></thead><tbody>{filtered.map(emp=><tr key={emp.id}><td>{emp.employee_code}</td><td className="name-cell">{emp.full_name}<small>{emp.department||""}</small></td>{days.map(d=>{const date=dateKey(new Date(year,month.getMonth(),d));const key=emp.id+"|"+date;const entry=overtimeLookup.get(key);const draft=draftOT[key];const selected=date===selectedDate;return <td key={d} className={selected?"selected-date-cell":""}>{selected&&canManage?<div className="cell-editor"><input className="status ot-hour-input" type="number" min="0" max="24" step="0.25" placeholder="h" value={draft===undefined?(entry?String(entry.hours):""):draft} disabled={busy} onChange={e=>setDraftOT(prev=>({...prev,[key]:e.target.value}))}/><button className="save-cell" disabled={busy||draft===undefined} onClick={()=>void saveOvertime(emp.id,date,draft)}>Save</button></div>:<span className="ot-hour-value">{entry?Number(entry.hours).toLocaleString("en-US")+"h":""}</span>}</td>;})}<td>{overtimeEntries.filter(o=>o.employee_id===emp.id&&o.overtime_date>=first&&o.overtime_date<=last).reduce((sum,o)=>sum+Number(o.hours||0),0).toLocaleString("en-US")} h</td></tr>)}</tbody></table></div></>}
       {tab==="month"&&<div className="table-wrap register-table-wrap" style={{zoom:`${registerZoom}%`,height:`calc(74vh / ${registerZoom/100})`,maxHeight:`calc(74vh / ${registerZoom/100})`,"--register-zoom-factor":registerZoom/100} as CSSProperties}><table><thead><tr><th>Control No</th><th> Name</th>{days.map(d=>{const date=dateKey(new Date(year,month.getMonth(),d));return <th key={d} className={date===selectedDate?"selected-date-head":""}><span className={"weekday-head "+(new Date(date+"T00:00:00").getDay()===5?"friday-label":"")}>{weekday(date)}</span><b>{d}</b></th>;})}<th>Present</th><th>Duty Hours</th></tr></thead><tbody>
         {filtered.map(emp=><tr key={emp.id}><td>{emp.employee_code}</td><td className="name-cell">{emp.full_name}<small>{emp.department||""}</small></td>
-          {days.map(d=>{const date=dateKey(new Date(year,month.getMonth(),d));const key=emp.id+"|"+date;const st=lookup.get(key)?.status||"";const otEntry=overtimeLookup.get(key);const tone=calendarTone(date,st);const approvalRecord=approvalLookup.get(emp.id+"|"+date);const approval=approvalRecord&&approvalRecord.approval_status!=="not_required"?approvalRecord.approval_status:null;const isSelected=date===selectedDate;const draft=draftStatuses[key];return <td key={d} className={(isSelected?"selected-date-cell ":"")+(tone==="holiday"?"official-holiday-cell ":tone==="leave"?"personal-leave-cell ":"")}>{isSelected&&canManage?<div className="cell-editor"><span className="status-approval-wrap" title="Double-click to add or edit note" onDoubleClick={()=>{const saved=dailyNotes.find(n=>n.employee_id===emp.id&&n.note_date===date)?.note||"";setDraftDailyNotes(prev=>({...prev,[key]:saved}));setNoteEditor({employeeId:emp.id,employee:emp.full_name,date});}}><StatusSelect value={draft===undefined?st:draft} disabled={busy} onChange={v=>stageStatus(emp.id,date,v)}/>{approval&&<LeaveApprovalMark state={approval}/>}</span><button className="save-cell" disabled={busy||draft===undefined} onClick={()=>void saveStagedStatus(emp.id,date)}>Save</button></div>:<span className="date-cell-content"><span className="status-approval-wrap" title={dailyNotes.some(n=>n.employee_id===emp.id&&n.note_date===date)?"Double-click to view or edit note":"Double-click to add note"} onDoubleClick={()=>{const saved=dailyNotes.find(n=>n.employee_id===emp.id&&n.note_date===date)?.note||"";setDraftDailyNotes(prev=>({...prev,[key]:saved}));setNoteEditor({employeeId:emp.id,employee:emp.full_name,date});}}><StatusDisplay status={st} overtimeHours={otEntry?.hours||0} tone={tone}/>{approval&&<LeaveApprovalMark state={approval}/>}</span></span>}</td>;})}
+          {days.map(d=>{const date=dateKey(new Date(year,month.getMonth(),d));const key=emp.id+"|"+date;const st=lookup.get(key)?.status||"";const otEntry=overtimeLookup.get(key);const tone=calendarTone(date,st);const approvalRecord=approvalLookup.get(emp.id+"|"+date);const approval=approvalRecord&&approvalRecord.approval_status!=="not_required"?approvalRecord.approval_status:null;const isSelected=date===selectedDate;const draft=draftStatuses[key];return <td key={d} className={(isSelected?"selected-date-cell ":"")+(tone==="holiday"?"official-holiday-cell ":tone==="leave"?"personal-leave-cell ":"")}>{isSelected&&canManage?<div className="cell-editor"><span className="status-approval-wrap" title="Double-click to add or edit note" onDoubleClick={()=>openNoteEditor(emp.id,emp.full_name,date)}><StatusSelect value={draft===undefined?st:draft} disabled={busy} onChange={v=>stageStatus(emp.id,date,v)}/>{approval&&<LeaveApprovalMark state={approval}/>}</span><button className="save-cell" disabled={busy||draft===undefined} onClick={()=>void saveStagedStatus(emp.id,date)}>Save</button></div>:<span className="date-cell-content"><span className="status-approval-wrap" title={dailyNotes.some(n=>n.employee_id===emp.id&&n.note_date===date)?"Double-click to view or edit note":"Double-click to add note"} onDoubleClick={()=>openNoteEditor(emp.id,emp.full_name,date)}><StatusDisplay status={st} overtimeHours={otEntry?.hours||0} tone={tone}/>{approval&&<LeaveApprovalMark state={approval}/>}</span></span>}</td>;})}
           <td>{attendance.filter(a=>a.employee_id===emp.id&&PRESENT_STATUSES.includes(a.status)&&a.attendance_date>=first&&a.attendance_date<=last).length}</td><td>{attendance.filter(a=>a.employee_id===emp.id&&a.attendance_date>=first&&a.attendance_date<=last).reduce((sum,a)=>sum+(DUTY_HOURS[a.status]??0),0)} h</td></tr>)}
       </tbody></table></div>}
       
@@ -627,13 +771,13 @@ export default function App({profile}:{profile:Profile}){
       {tab==="calendar"&&<>{canManage&&<div className="panel"><h3>Leave / Holiday / Weekly Off Add Please</h3><form className="form-grid" onSubmit={saveEvent}><Field label=""><input type="date" required value={eventForm.event_date} onChange={e=>setEventForm({...eventForm,event_date:e.target.value})}/></Field><Field label="Type"><select value={eventForm.event_type} onChange={e=>setEventForm({...eventForm,event_type:e.target.value})}><option value="HOLIDAY">Holiday / Public Leave</option><option value="WEEKLY_OFF">Weekly Off / Weekly Off</option><option value="NOTICE">Other Notice</option></select></Field><Field label="Title"><input required value={eventForm.title} onChange={e=>setEventForm({...eventForm,title:e.target.value})}/></Field><Field label="Description"><input value={eventForm.notes} onChange={e=>setEventForm({...eventForm,notes:e.target.value})}/></Field><button className="primary" disabled={busy}><Plus/> Event Add Please</button></form><p className="muted">Holiday Add When added All Active  to attendance H and Weekly Off Add When added W/O will be marked।</p></div>}<div className="employee-list">{events.map(ev=><div className="employee-row" key={ev.id}><div><b>{ev.event_date} · {ev.title}</b><small>{ev.event_type==="HOLIDAY"?"Holiday":ev.event_type==="WEEKLY_OFF"?"Weekly Off":"Notice"} · {ev.notes||""}</small></div>{canManage&&<button onClick={()=>void deleteEvent(ev.id)}><X/> Delete</button>}</div>)}</div></>}
       {tab==="access"&&canManage&&<><div className="panel"><h3>Add Access Profile Add / Update</h3><p className="muted">The user first Supabase Auth-in account create must be। Then their Auth User ID here with Employee and role assign Please।</p><form className="form-grid" onSubmit={saveAccess}><Field label="Supabase Auth User ID"><input required value={accessForm.user_id} onChange={e=>setAccessForm({...accessForm,user_id:e.target.value})} placeholder="UUID"/></Field><Field label="Name"><input value={accessForm.display_name} onChange={e=>setAccessForm({...accessForm,display_name:e.target.value})}/></Field><Field label="Role"><select value={accessForm.role} onChange={e=>setAccessForm({...accessForm,role:e.target.value})}><option value="staff">Staff · Own Data</option><option value="viewer">Viewer · Only View</option><option value="admin">Admin · Management</option></select></Field><Field label="Employee (Staff )"><select value={accessForm.employee_id} onChange={e=>setAccessForm({...accessForm,employee_id:e.target.value})}><option value="">Select Please</option>{employees.map(emp=><option key={emp.id} value={emp.id}>{emp.employee_code} · {emp.full_name}</option>)}</select></Field><button className="primary" disabled={busy}>Access Save</button></form></div><div className="employee-list">{users.map(u=><div className="employee-row" key={u.user_id}><div><b>{u.display_name||u.user_id}</b><small>{u.role} · {employeeMap.get(u.employee_id||"")?.full_name||"No Employee Add available"} · {u.user_id}</small></div><div className="actions">{u.user_id!==profile.user_id&&u.role!=="owner"&&<button onClick={()=>void removeAccess(u.user_id)}><X/> Remove</button>}{u.user_id!==profile.user_id&&u.role!=="owner"&&<button onClick={()=>setAccessForm({user_id:u.user_id,role:u.role,employee_id:u.employee_id||"",display_name:u.display_name||""})}><Pencil/> Edit</button>}</div></div>)}</div></>}
       {tab==="backups"&&canManage&&<><div className="panel"><h3>Database Backup</h3><p className="muted">Employee, , Leave  and Calendar  JSON Backup secure Private Storage-in stored be।</p><div className="actions"><button className="primary" disabled={busy} onClick={()=>void makeBackup()}><HardDrive/> Now Backup Create</button><label className="upload-btn"><Upload/> Backup Restore Please<input type="file" accept=".json,application/json" hidden onChange={e=>{const f=e.target.files?.[0];if(f)void restoreBackup(f);e.currentTarget.value="";}}/></label></div></div><div className="employee-list">{backups.map(b=><div className="employee-row" key={b.id}><div><b>{b.file_name}</b><small>{new Date(b.created_at).toLocaleString("en-US")} · {(b.file_size/1024).toFixed(1)} KB</small></div><div className="actions"><button onClick={()=>void downloadBackup(b.storage_path,b.file_name)}><FileDown/> Download</button><button onClick={()=>void deleteBackup(b.id,b.storage_path)}><X/> Delete</button></div></div>)}{!backups.length&&<p className="muted pad">No No Backup available।</p>}</div></>}
-      {noteViewer&&<div className="modal-backdrop" onClick={()=>setNoteViewer(null)}><section className="modal note-viewer" role="dialog" aria-modal="true" aria-label="Attendance note" onClick={e=>e.stopPropagation()}><div className="modal-head"><h2>Attendance Note</h2><button type="button" onClick={()=>setNoteViewer(null)}><X/></button></div><p className="muted">{noteViewer.employee} · {noteViewer.date}</p><div className="note-viewer-text">{noteViewer.note}</div><div className="modal-actions"><button className="primary" onClick={()=>setNoteViewer(null)}>Close</button></div></section></div>}
-      {noteEditor&&<div className="modal-backdrop" onClick={()=>setNoteEditor(null)}><section className="modal note-viewer" role="dialog" aria-modal="true" aria-label="Edit attendance note" onClick={e=>e.stopPropagation()}><div className="modal-head"><h2>Daily Note</h2><button type="button" onClick={()=>setNoteEditor(null)}><X/></button></div><p className="muted">{noteEditor.employee} · {noteEditor.date}</p><textarea className="note-editor-input" rows={5} autoFocus placeholder="Write note for this date..." value={draftDailyNotes[noteEditor.employeeId+"|"+noteEditor.date]??""} disabled={busy} onChange={e=>setDraftDailyNotes(prev=>({...prev,[noteEditor.employeeId+"|"+noteEditor.date]:e.target.value}))}/><div className="modal-actions"><button type="button" onClick={()=>setNoteEditor(null)}>Cancel</button><button type="button" className="primary" disabled={busy||((draftDailyNotes[noteEditor.employeeId+"|"+noteEditor.date]??"").trim()===(dailyNotes.find(n=>n.employee_id===noteEditor.employeeId&&n.note_date===noteEditor.date)?.note||""))} onClick={()=>void saveDailyNote(noteEditor.employeeId,noteEditor.date)}>Save Note</button></div></section></div>}
+      {noteViewer&&<div className="modal-backdrop" onClick={()=>setNoteViewer(null)}><section className="modal note-viewer" role="dialog" aria-modal="true" aria-label="Attendance note" onClick={e=>e.stopPropagation()}><div className="modal-head"><h2>Attendance Note</h2><button type="button" onClick={()=>setNoteViewer(null)}><X/></button></div><p className="muted">{noteViewer.employee} · {noteViewer.date}</p><div className="note-viewer-text">{displayDailyNote(noteViewer.note)}</div><div className="modal-actions"><button className="primary" onClick={()=>setNoteViewer(null)}>Close</button></div></section></div>}
+      {noteEditor&&<div className="modal-backdrop" onClick={()=>setNoteEditor(null)}><section className="modal note-viewer" role="dialog" aria-modal="true" aria-label="Attendance note" onClick={e=>e.stopPropagation()}><div className="modal-head"><h2>Attendance Note</h2><button type="button" onClick={()=>setNoteEditor(null)}><X/></button></div><p className="muted">{noteEditor.employee} · {noteEditor.date}</p>{!noteEditMode?<><div className="note-view-section"><label className="note-field-label">Note</label><div className="note-viewer-text">{displayDailyNote(dailyNotes.find(n=>n.employee_id===noteEditor.employeeId&&n.note_date===noteEditor.date)?.note||"")||<span className="muted">No note has been added yet.</span>}</div></div><div className="modal-actions"><button type="button" onClick={()=>setNoteEditor(null)}>Close</button><button type="button" className="primary" onClick={()=>setNoteEditMode(true)}><Pencil size={15}/> Edit Note</button></div></>:<><div className="note-form-section"><label className="note-field-label">Note</label><textarea className="note-editor-input" rows={4} placeholder="Write note for this date..." value={draftDailyNotes[noteEditor.employeeId+"|"+noteEditor.date]??""} disabled={busy} onChange={e=>setDraftDailyNotes(prev=>({...prev,[noteEditor.employeeId+"|"+noteEditor.date]:e.target.value}))}/></div><div className="note-form-section"><label className="note-field-label" htmlFor="note-reason">Main Reason</label><select id="note-reason" className="note-reason-input" value={noteReason} disabled={busy} onChange={e=>{setNoteReason(e.target.value);setNoteSubReason("");setNoteReasonOther("");}}><option value="">Select reason</option>{NOTE_REASON_GROUPS.map(group=><option key={group.label} value={group.label}>{group.label}</option>)}</select>{!!noteReason&&<><label className="note-field-label" htmlFor="note-sub-reason">Sub Reason</label><select id="note-sub-reason" className="note-reason-input" value={noteSubReason} disabled={busy} onChange={e=>{setNoteSubReason(e.target.value);setNoteReasonOther("");}}><option value="">Select sub reason</option>{(NOTE_REASON_SUB_OPTIONS[noteReason]||[]).map(reason=><option key={reason} value={reason}>{reason}</option>)}</select>{noteSubReason.startsWith("Other")&&<input className="note-reason-input" placeholder="Write the specific reason..." value={noteReasonOther} disabled={busy} onChange={e=>setNoteReasonOther(e.target.value)}/>}</>}</div><div className="note-adjustment-box"><label className="note-adjustment-toggle"><input type="checkbox" checked={adjustmentEnabled} disabled={busy} onChange={e=>setAdjustmentEnabled(e.target.checked)}/> <b>Leave Adjustment</b></label>{adjustmentEnabled&&<><div className="note-adjustment-grid"><label><span>Leave Date</span><input type="date" value={adjustmentLeaveDate} disabled={busy} onChange={e=>setAdjustmentLeaveDate(e.target.value)}/></label><label><span>Duty Worked Date</span><input type="date" value={adjustmentDutyDate} disabled={busy} onChange={e=>setAdjustmentDutyDate(e.target.value)}/></label><label><span>Leave Duration</span><select value={adjustmentDuration} disabled={busy} onChange={e=>setAdjustmentDuration(e.target.value)}><option value="1">1 Hour · Short Leave</option><option value="2">2 Hours · Short Leave</option><option value="4">Half Day · 4 Hours</option><option value="8">Full Day · 8 Hours</option></select></label></div><div className="note-adjustment-preview"><b>Generated Note Preview</b><p>{adjustmentSentence(employeeMap.get(noteEditor.employeeId)?.full_name||noteEditor.employee,employeeMap.get(noteEditor.employeeId)?.employee_code||"",adjustmentLeaveDate,adjustmentDutyDate,adjustmentDuration)||"Select both dates to generate the adjustment note."}</p></div></>}</div><div className="modal-actions"><button type="button" onClick={()=>{setNoteEditMode(false);setNoteEditor(null);}}>Cancel</button><button type="button" className="primary" disabled={busy} onClick={()=>void saveDailyNote(noteEditor.employeeId,noteEditor.date)}>Save Note</button></div></>}</section></div>}
       <footer>Employee Attendance System · Secure access · Secure Attendance Workspace · Developed by Shovo Sarker</footer>
     </main>
   </div>;
 }
 function LeaveTable({leaves,employeeMap,canReview=false,onReview}:{leaves:Leave[];employeeMap:Map<string,Employee>;canReview?:boolean;onReview?:(id:string,status:string)=>void}){
   if(!leaves.length)return <div className="panel muted">No Leave Records available।</div>;
-  return <div className="employee-list">{leaves.map(l=><div className="employee-row leave-row" key={l.id}><div><b>{employeeMap.get(l.employee_id)?.full_name||"Employee"} · {l.leave_type}</b><small>{l.start_date} → {l.end_date} · {l.reason||"Reason provided available"} · <span className={"leave-status "+l.status}>{l.status==="pending"?"Pending":l.status==="approved"?"Approved":"Rejected"}</span></small></div>{canReview&&l.status==="pending"&&<div className="actions"><button className="approve" onClick={()=>onReview?.(l.id,"approved")}><Check/> Approve</button><button className="reject" onClick={()=>onReview?.(l.id,"rejected")}><X/> Reject</button></div>}</div>)}</div>;
+  return <div className="employee-list">{leaves.map(l=><div className="employee-row leave-row" key={l.id}><div><b>{employeeMap.get(l.employee_id)?.full_name||"Employee"} · {l.leave_type}</b><small>{formatLeaveDate(l.start_date)} → {formatLeaveDate(l.end_date)} · {l.reason||"Reason provided available"} · <span className={"leave-status "+l.status}>{l.status==="pending"?"Pending":l.status==="approved"?"Approved":"Rejected"}</span></small></div>{canReview&&l.status==="pending"&&<div className="actions"><button className="approve" onClick={()=>onReview?.(l.id,"approved")}><Check/> Approve</button><button className="reject" onClick={()=>onReview?.(l.id,"rejected")}><X/> Reject</button></div>}</div>)}</div>;
 }
