@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { supabase } from "./supabase";
-import App from "./App";
+const App = lazy(()=>import("./App"));
 
 export type Profile = {
   user_id: string;
@@ -14,6 +14,10 @@ export type Profile = {
 function withTimeout<T>(promise:Promise<T>,ms=12000):Promise<T>{
   let timer:number;
   return Promise.race([promise,new Promise<T>((_,reject)=>{timer=window.setTimeout(()=>reject(new Error("Secure connection is taking longer than expected. Please retry.")),ms);})]).finally(()=>window.clearTimeout(timer));
+}
+
+function StartupLoading(){
+  return <main className="auth-check-surface" role="status" aria-live="polite"><section className="startup-card"><img className="startup-logo" src="/snote-logo.svg" alt="Snote"/><div className="startup-progress" aria-hidden="true"><span/></div><h1>Snote</h1><p>Preparing your secure workspace</p><small>Securing your session and loading your workspace…</small></section></main>;
 }
 
 export default function AuthGate() {
@@ -118,7 +122,7 @@ export default function AuthGate() {
     }
   }
 
-  if(loading) return <main className="auth-check-surface" role="status" aria-live="polite"><section className="startup-card"><img className="startup-logo" src="/snote-logo.svg" alt="Snote"/><div className="startup-progress" aria-hidden="true"><span/></div><h1>Snote</h1><p>Preparing your secure workspace</p><small>Securing your session and loading your workspace…</small></section></main>;
+  if(loading) return <StartupLoading />;
 
   if(!session) return <main className="login"><section className="login-card">
     <div className="brand-mark">S</div><h1>Snote</h1><p>Employee Attendance System</p>
@@ -153,5 +157,5 @@ export default function AuthGate() {
     <button type="button" className="link-button" onClick={()=>void supabase.auth.signOut()}>Sign out</button>
   </section></main>;
 
-  return <App profile={profile}/>;
+  return <Suspense fallback={<StartupLoading />}><App profile={profile}/></Suspense>;
 }
