@@ -380,7 +380,8 @@ export default function App({profile}:{profile:Profile}){
     const employee=employeeMap.get(employeeId);
     const meta:DailyNoteMeta={noteText:(draftDailyNotes[key]||"").trim(),reason:noteReason.trim(),adjustmentEnabled,leaveDate:adjustmentLeaveDate,dutyDate:adjustmentDutyDate,duration:adjustmentDuration};
     if(adjustmentEnabled&&(!meta.leaveDate||!meta.dutyDate)){message("Select both Leave Date and Duty Date for the adjustment.",true);return;}
-    const hasContent=!!(meta.noteText||meta.reason||meta.adjustmentEnabled);\n    const note=hasContent?serializeDailyNote(meta,employee?.full_name||noteEditor?.employee||"",employee?.employee_code||""):"";
+    const hasContent=!!(meta.noteText||meta.reason||meta.adjustmentEnabled);
+    const note=hasContent?serializeDailyNote(meta,employee?.full_name||noteEditor?.employee||"",employee?.employee_code||""):"";
     const existing=dailyNotes.find(n=>n.employee_id===employeeId&&n.note_date===date);
     if(existing?.note===note){setNoteEditor(null);return;}
     setBusy(true);
