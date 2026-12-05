@@ -282,7 +282,7 @@ export default function App({profile}:{profile:Profile}){
       }
       return {rows,error:null};
     };
-    const tasks=await Promise.all([
+    let tasks;try{tasks=await Promise.all([
       supabase.from("employees").select("id,employee_code,full_name,department,designation,email,phone,joining_date,emergency_contact,is_active").order("employee_code"),
       fetchPaged<Attendance>("attendance","id,employee_id,attendance_date,status,note","attendance_date"),
       supabase.from("attendance_daily_notes").select("id,employee_id,note_date,note").gte("note_date",yearFirst).lte("note_date",yearLast),
@@ -292,7 +292,7 @@ export default function App({profile}:{profile:Profile}){
       supabase.from("calendar_events").select("id,event_date,event_type,title,notes").gte("event_date",yearFirst).lte("event_date",yearLast).order("event_date"),
       canManage?supabase.from("profiles").select("user_id,organization_id,role,employee_id,display_name").order("display_name"):Promise.resolve({data:cached?.users||[],error:null}),
       canManage?supabase.from("backup_files").select("id,file_name,storage_path,file_size,created_at").order("created_at",{ascending:false}):Promise.resolve({data:cached?.backups||[],error:null})
-    ]);
+    ]);}catch(error){message("Unable to load data: "+(error instanceof Error?error.message:"Please check your connection and retry."),true);setBusy(false);return;}
     const [empRes,attRes,noteRes,otRes,leaveRes,approvalRes,eventRes,userRes,backupRes]=tasks;
     let refreshOk=true;
     if(empRes.error){message("Employee: "+empRes.error.message,true);refreshOk=false;}else{const sorted=sortEmployees((empRes.data||[]) as Employee[]);setEmployees(sorted);if(!selectedEmployee&&sorted[0])setSelectedEmployee(profile.employee_id||sorted[0].id);}
@@ -440,7 +440,7 @@ export default function App({profile}:{profile:Profile}){
     document.addEventListener("wheel",onWheel,{passive:false});
     return()=>document.removeEventListener("wheel",onWheel);
   },[tab]);
-  useEffect(()=>{const allowed=canSeeAll?["month","year","employees","leaves",...(canManage?["leave-approval"]:[]),"calendar","overtime","ot-calendar",...(canManage?["access","backups"]:[])]:["mine","leaves","overtime","ot-calendar"];if(!allowed.includes(tab))setTab(allowed[0]);},[tab,canSeeAll,canManage]);
+  useEffect(()=>{const allowed=canSeeAll?["month","year","employees","leaves",...(canManage?["leave-approval"]:[]),...(canSeeAll?["leave-report"]:[]),"calendar","overtime","ot-calendar",...(canManage?["access","backups"]:[])]:["mine","leaves","overtime","ot-calendar"];if(!allowed.includes(tab))setTab(allowed[0]);},[tab,canSeeAll,canManage]);
   async function setStatus(employeeId:string,date:string,status:string){
     if(!canManage)return;setBusy(true);
     const old=lookup.get(employeeId+"|"+date);
