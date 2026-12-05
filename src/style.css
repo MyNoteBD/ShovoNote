@@ -1531,3 +1531,7 @@ button.note-open{
 .note-adjustment-preview b{font-size:11px;color:#315744}
 .note-adjustment-preview p{margin:6px 0 0;font-size:12px;line-height:1.5;color:#294536;overflow-wrap:anywhere}
 @media(max-width:560px){.note-adjustment-grid{grid-template-columns:1fr}.note-adjustment-grid label:last-child{grid-column:auto}}
+
+.note-view-section{display:flex;flex-direction:column;gap:7px;margin:12px 0}
+.note-viewer-text{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55}
+.note-reason-input{min-height:38px}
