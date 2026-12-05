@@ -56,7 +56,7 @@ export default function AuthGate() {
     let active=true;
     const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,s)=>{
       // Defer database work until Supabase has released its auth event lock.
-      Promise.resolve().then(()=>withTimeout(load(s),15000)).catch(err=>{
+      Promise.resolve().then(()=>active?withTimeout(load(s),15000):undefined).catch(err=>{
         if(active){setError(err instanceof Error?err.message:"Secure connection unavailable. Please retry.");setLoading(false);}
       });
     });
