@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode, FormEvent, CSSProperties } from "react";
 import { supabase } from "./supabase";
-import ExcelJS from "exceljs";
+import { zipSync, strToU8 } from "fflate";
 import type { Profile } from "./AuthGate";
 import {
   LogOut, Users, CalendarDays, Download, RefreshCw, Phone, ChevronLeft,
@@ -567,7 +567,7 @@ export default function App({profile}:{profile:Profile}){
       '</style></head><body><h1>EMPLOYEE ATTENDANCE REGISTER</h1><h2>'+MONTHS[month.getMonth()].toUpperCase()+' '+year+'</h2><div class="meta">Monthly Attendance &amp; Duty Record · Snote</div><div class="summary"><span>Total Employees: <b>'+roster.length+'</b></span><span>Present Entries: <b>'+grandPresent+'</b></span><span>Total Duty Hours: <b>'+grandDuty+'</b></span><span>Total OT Hours: <b>'+grandOT+'</b></span></div><div class="sheet"><table class="register"><thead><tr><th rowspan="2">Control<br>No.</th><th rowspan="2">Employee Name</th><th rowspan="2">Dept.</th>'+days.map(d=>'<th class="day"><span>'+weekday(dateKey(new Date(year,month.getMonth(),d)))+'</span></th>').join("")+'<th rowspan="2">Present</th><th rowspan="2">C/L</th><th rowspan="2">O/L</th><th rowspan="2">S/L</th><th rowspan="2">Absent</th><th rowspan="2">Duty<br>Hrs</th><th rowspan="2">OT<br>Hrs</th></tr><tr>'+days.map(d=>'<th class="day"><b>'+d+'</b></th>').join("")+'</tr></thead><tbody>'+body+'</tbody><tfoot><tr><td colspan="3">Daily Present</td>'+dailyPresent+'<td colspan="7">Month Summary</td></tr></tfoot></table></div><div class="legend"><b>Status Legend:</b> P = Present · P1/P2 = Short Leave · A = Absent · C/L = Casual Leave · C/L2 = Half-day Casual Leave · O/L = Official Leave · O/L2 = Half-day Official Leave · S/L = Sick Leave · H = Holiday · W/O = Weekly Off · L/L = Compensatory Off · H/L = Half-day Leave · L/O = Lay Off</div><div class="footnote">Blank cells indicate no attendance entry. Duty hours are calculated from saved attendance statuses. OT hours are shown separately.</div></body></html>';
   }
   function exportMonthHtml(){downloadBlob(monthlyRegisterHtml(),"Attendance-"+first.slice(0,7)+".html","text/html;charset=utf-8");message("Monthly HTML register downloaded.");}
-  async function exportMonthExcel(){
+  function exportMonthExcel(){
     const roster=sortEmployees(employees.filter(e=>e.is_active&&(!profile.employee_id||canSeeAll||e.id===profile.employee_id)));
     const headers=["Control No","Employee Name","Department",...days.map(d=>{const date=dateKey(new Date(year,month.getMonth(),d));return weekday(date)+" "+d;}),"Present","C/L","O/L","S/L","Absent","Duty Hours","OT Hours"];
     const rows:unknown[][]=[["EMPLOYEE ATTENDANCE REGISTER"],[MONTHS[month.getMonth()]+" "+year],headers];
@@ -580,20 +580,31 @@ export default function App({profile}:{profile:Profile}){
       const absent=records.reduce((sum,x)=>sum+absentDayValue(x.status),0);
       const duty=records.reduce((sum,x)=>sum+(DUTY_HOURS[x.status]??0),0);
       const ot=overtimeEntries.filter(x=>x.employee_id===emp.id&&x.overtime_date>=first&&x.overtime_date<=last).reduce((sum,x)=>sum+Number(x.hours||0),0);
-      rows.push([emp.employee_code,emp.full_name,emp.department||"",...records.map(x=>x.status),formatDays(present),formatLeaveUnits(casualHours),formatLeaveUnits(officialHours),sick,formatDays(absent),duty,ot]);
+      rows.push([emp.employee_code,emp.full_name,emp.department||"",...records.map(x=>x.status),present,formatLeaveUnits(casualHours),formatLeaveUnits(officialHours),sick,absent,duty,ot]);
     }
-    const workbook=new ExcelJS.Workbook();
-    const sheet=workbook.addWorksheet("Monthly Register");
-    sheet.addRows(rows);
-    sheet.mergeCells(1,1,1,headers.length);
-    sheet.mergeCells(2,1,2,headers.length);
-    sheet.columns=headers.map((_,i)=>({width:i===0?12:i===1?28:i===2?18:i<headers.length-7?8:16}));
-    sheet.getRow(1).font={bold:true,size:16};
-    sheet.getRow(2).font={bold:true,size:13};
-    sheet.getRow(3).font={bold:true};
-    sheet.views=[{state:"frozen",ySplit:3,xSplit:3}];
-    const buffer=await workbook.xlsx.writeBuffer();
-    downloadBlob(buffer as unknown as BlobPart,"Attendance-"+first.slice(0,7)+".xlsx","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    const xmlEscape=(value:unknown)=>String(value??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&apos;");
+    const columnName=(index:number)=>{let name="";while(index>0){const remainder=(index-1)%26;name=String.fromCharCode(65+remainder)+name;index=Math.floor((index-1)/26);}return name;};
+    const lastColumn=columnName(headers.length);
+    const sheetData=rows.map((row,rowIndex)=>'<row r="'+(rowIndex+1)+'">'+row.map((value,colIndex)=>{
+      const cellRef=columnName(colIndex+1)+(rowIndex+1);
+      if(value===null||value===undefined||value==="")return '<c r="'+cellRef+'"/>';
+      if(typeof value==="number"&&Number.isFinite(value))return '<c r="'+cellRef+'"><v>'+value+'</v></c>';
+      return '<c r="'+cellRef+'" t="inlineStr"><is><t xml:space="preserve">'+xmlEscape(value)+'</t></is></c>';
+    }).join("")+'</row>').join("");
+    const widths=[12,28,18,...days.map(()=>8),10,22,18,8,10,12,10];
+    const cols=widths.map((width,index)=>'<col min="'+(index+1)+'" max="'+(index+1)+'" width="'+width+'" customWidth="1"/>').join("");
+    const worksheet='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><dimension ref="A1:'+lastColumn+rows.length+'"/><sheetViews><sheetView workbookViewId="0"><pane xSplit="3" ySplit="3" topLeftCell="D4" activePane="bottomRight" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/><cols>'+cols+'</cols><sheetData>'+sheetData+'</sheetData><mergeCells count="2"><mergeCell ref="A1:'+lastColumn+'1"/><mergeCell ref="A2:'+lastColumn+'2"/></mergeCells></worksheet>';
+    const styles='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="1"><font><sz val="11"/><name val="Calibri"/></font></fonts><fills count="1"><fill><patternFill patternType="none"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+    const files:Record<string,Uint8Array>={
+      "[Content_Types].xml":strToU8('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'),
+      "_rels/.rels":strToU8('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'),
+      "xl/workbook.xml":strToU8('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Monthly Register" sheetId="1" r:id="rId1"/></sheets></workbook>'),
+      "xl/_rels/workbook.xml.rels":strToU8('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'),
+      "xl/styles.xml":strToU8(styles),
+      "xl/worksheets/sheet1.xml":strToU8(worksheet)
+    };
+    const bytes=zipSync(files,{level:6});
+    downloadBlob(bytes as unknown as BlobPart,"Attendance-"+first.slice(0,7)+".xlsx","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
     message("Excel workbook downloaded.");
   }
   function exportMonthPdf(){
