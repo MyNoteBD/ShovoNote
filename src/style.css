@@ -1186,3 +1186,40 @@ button.note-open{
   border-color:#169b5b!important;
 }
 .table-wrap .cell-editor .leave-proof-mark{align-self:center!important;}
+
+
+/* Monthly leave dashboard */
+.leave-report-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;flex-wrap:wrap}
+.leave-report-heading>div:first-child{min-width:220px;flex:1}
+.leave-report-heading h3{margin:0 0 6px}
+.leave-report-heading .muted{margin:0;max-width:650px}
+.leave-report-filters{display:flex;align-items:flex-end;gap:10px}
+.leave-report-filters .field{min-width:118px}
+.leave-report-summary{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:9px;margin-top:18px}
+.leave-report-summary>div{display:flex;flex-direction:column;gap:5px;padding:10px 12px;border:1px solid #dce7df;border-radius:9px;background:#f8fbf9}
+.leave-report-summary span{font-size:10px;color:#65756b}
+.leave-report-summary b{font-size:19px;color:#183f31;font-variant-numeric:tabular-nums}
+.leave-report-footnote{margin:10px 0 0;color:#78857d;font-size:10px}
+.leave-report-table-wrap{margin-top:12px}
+.leave-report-table{min-width:820px}
+.leave-report-table th,.leave-report-table td{vertical-align:top}
+.leave-report-table td:nth-child(3),.leave-report-table td:nth-child(4),.leave-report-table td:nth-child(5),.leave-report-table td:nth-child(6){text-align:center;font-variant-numeric:tabular-nums}
+.leave-report-table td:nth-child(3) small{display:block;color:#78857d;font-size:9px;margin-top:3px}
+.leave-report-details{display:flex;flex-direction:column;gap:7px;min-width:260px}
+.leave-report-detail{display:grid;grid-template-columns:82px 105px minmax(150px,1fr);align-items:start;gap:7px;padding:6px 8px;border-radius:7px;background:#f7faf8;font-size:10px;line-height:1.35}
+.leave-report-detail> b{font-variant-numeric:tabular-nums;color:#294c3b}
+.leave-report-code{font-weight:700;color:#28634b}
+.leave-report-reason{color:#5f6c64;overflow-wrap:anywhere}
+@media(max-width:850px){
+ .leave-report-summary{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .leave-report-detail{grid-template-columns:75px 95px minmax(130px,1fr)}
+}
+@media(max-width:560px){
+ .leave-report-filters{width:100%}
+ .leave-report-filters .field{flex:1;min-width:0}
+ .leave-report-summary{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ .leave-report-summary>div{padding:8px 9px}
+ .leave-report-summary b{font-size:17px}
+ .leave-report-detail{grid-template-columns:1fr 1fr;gap:3px 7px}
+ .leave-report-reason{grid-column:1/-1}
+}
