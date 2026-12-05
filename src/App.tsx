@@ -58,7 +58,7 @@ const WEEKDAYS = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
 const weekday = (date:string) => WEEKDAYS[new Date(date+"T00:00:00").getDay()];
 const dateKey = (d:Date) => d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
 const today = () => dateKey(new Date());
-const PREVIEW_MODE = import.meta.env.VITE_PREVIEW_MODE === "true";
+const PREVIEW_MODE = process.env.VITE_PREVIEW_MODE === "true";
 function previewNoteCacheKey(userId:string,organizationId:string){return "shovonote:preview-notes:v1:"+organizationId+":"+userId;}
 
 const statusCodeLabel=(s:string)=>s==="O/L2"?"1/2 O/L":s==="C/L2"?"1/2 C/L":s;
