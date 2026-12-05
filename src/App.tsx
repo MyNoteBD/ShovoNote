@@ -327,28 +327,32 @@ export default function App({profile}:{profile:Profile}){
   useEffect(()=>{
     if(tab!=="leave-report"||!canSeeAll)return;
     let cancelled=false;
-    const start=dateKey(new Date(leaveReportYear,0,1));
-    const end=dateKey(new Date(leaveReportYear,11,31));
-    const fetchYear=async<T,>(table:string,select:string,dateColumn:string):Promise<T[]>=>{
+    const start=dateKey(new Date(leaveReportYear,leaveReportMonth,1));
+    const end=dateKey(new Date(leaveReportYear,leaveReportMonth+1,0));
+    const fetchMonth=async<T,>(table:string,select:string,dateColumn:string):Promise<T[]>=>{
       let rows:T[]=[];
       for(let offset=0;;offset+=1000){
-        const page=await supabase.from(table).select(select).gte(dateColumn,start).lte(dateColumn,end).order(dateColumn).range(offset,offset+999);
+        const page=await supabase.from(table).select(select)
+          .eq("organization_id",profile.organization_id)
+          .gte(dateColumn,start).lte(dateColumn,end)
+          .order(dateColumn).range(offset,offset+999);
         if(page.error)throw page.error;
         const part=(page.data||[]) as T[];rows=rows.concat(part);if(part.length<1000)break;
       }
       return rows;
     };
     setLeaveReportLoading(true);
+    setLeaveReportAttendance([]);setLeaveReportNotes([]);
     Promise.all([
-      fetchYear<Attendance>("attendance","id,employee_id,attendance_date,status,note","attendance_date"),
-      fetchYear<DailyNote>("attendance_daily_notes","id,employee_id,note_date,note","note_date")
+      fetchMonth<Attendance>("attendance","id,employee_id,attendance_date,status,note","attendance_date"),
+      fetchMonth<DailyNote>("attendance_daily_notes","id,employee_id,note_date,note","note_date")
     ]).then(([attRows,noteRows])=>{
       if(cancelled)return;
       setLeaveReportAttendance(attRows);setLeaveReportNotes(noteRows);
     }).catch(error=>{if(!cancelled)message("Monthly Leave Report: "+(error?.message||"Unable to load records"),true);})
       .finally(()=>{if(!cancelled)setLeaveReportLoading(false);});
     return ()=>{cancelled=true;};
-  },[tab,leaveReportYear,profile.user_id,canSeeAll]);
+  },[tab,leaveReportYear,leaveReportMonth,profile.user_id,profile.organization_id,canSeeAll]);
   useEffect(()=>{try{localStorage.setItem("shovonote:last-tab:"+profile.user_id,tab);localStorage.setItem("shovonote:last-month:"+profile.user_id,dateKey(new Date(year,month.getMonth(),1)));localStorage.setItem("shovonote:expanded-calendar-employee:"+profile.user_id,expandedCalendarEmployee||"");}catch{/* Browser storage may be unavailable; keep the current session working. */}},[tab,year,month.getMonth(),expandedCalendarEmployee,profile.user_id]);
   useEffect(()=>{const now=new Date();const midnight=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1);const timer=window.setTimeout(()=>{const current=today();setSelectedDate(current);const d=new Date(current+"T00:00:00");setMonth(new Date(d.getFullYear(),d.getMonth(),1));},midnight.getTime()-now.getTime()+50);return ()=>window.clearTimeout(timer);},[selectedDate]);
   function shiftSelectedDate(offset:number){const d=new Date(selectedDate+"T00:00:00");d.setDate(d.getDate()+offset);const next=dateKey(d);setSelectedDate(next);setMonth(new Date(d.getFullYear(),d.getMonth(),1));}
@@ -815,7 +819,7 @@ export default function App({profile}:{profile:Profile}){
         </div>
         {leaveReportLoading?<div className="panel muted">Loading monthly leave records…</div>:!leaveReportRows.length?<div className="panel muted">No leave entries found for {MONTHS[leaveReportMonth]} {leaveReportYear}.</div>:
         <div className="table-wrap leave-report-table-wrap"><table className="leave-report-table"><thead><tr><th>Control No.</th><th>Employee</th><th>Leave days*</th><th>O/L</th><th>C/L</th><th>S/L</th><th>Other</th><th>Dates · Type · Reason</th></tr></thead><tbody>
-          {leaveReportRows.map(row=><tr key={row.employee.id}><td>{row.employee.employee_code}</td><td className="name-cell">{row.employee.full_name}<small>{row.employee.department||""}</small></td><td><b>{formatLeaveUnits(row.dayTotal*8)}</b><small>{row.items.length} date(s)</small></td><td>{formatLeaveUnits(((row.counts["O/L"]||0)+(row.counts["O/L2"]||0)*0.5)*8)}</td><td>{formatLeaveUnits(((row.counts["C/L"]||0)+(row.counts["C/L2"]||0)*0.5+(row.counts.P1||0)*0.125+(row.counts.P2||0)*0.25)*8)}</td><td>{formatLeaveUnits((row.counts["S/L"]||0)*8)}</td><td>{formatLeaveUnits(((row.counts["H/L"]||0)+(row.counts["LL/2"]||0))*4)}</td><td><div className="leave-report-details">{row.items.map(item=>{const reason=(item.note||leaveReportNoteLookup.get(item.employee_id+"|"+item.attendance_date)||"").trim();return <div className="leave-report-detail" key={item.id||item.attendance_date}><b>{item.attendance_date}</b><span className="leave-report-code">{statusCodeLabel(item.status)} · {LABELS[item.status]||item.status}</span><span className="leave-report-reason">{reason||"Reason not recorded"}</span></div>;})}</div></td></tr>)}
+          {leaveReportRows.map(row=><tr key={row.employee.id}><td>{row.employee.employee_code}</td><td className="name-cell">{row.employee.full_name}<small>{row.employee.department||""}</small></td><td><b>{formatLeaveUnits(row.dayTotal*8)}</b><small>{row.items.length} date(s)</small></td><td>{formatLeaveUnits(((row.counts["O/L"]||0)+(row.counts["O/L2"]||0)*0.5)*8)}</td><td>{formatLeaveUnits(((row.counts["C/L"]||0)+(row.counts["C/L2"]||0)*0.5+(row.counts.P1||0)*0.125+(row.counts.P2||0)*0.25)*8)}</td><td>{formatLeaveUnits((row.counts["S/L"]||0)*8)}</td><td>{formatLeaveUnits(((row.counts["H/L"]||0)+(row.counts["LL/2"]||0))*4)}</td><td><div className="leave-report-details">{row.items.map(item=>{const rawNote=(item.note||leaveReportNoteLookup.get(item.employee_id+"|"+item.attendance_date)||"").trim();const parsed=parseDailyNote(rawNote);const reason=[parsed.reason,parsed.noteText].filter(Boolean).join(" · ");return <div className="leave-report-detail" key={item.id||item.attendance_date}><b>({formatLeaveDate(item.attendance_date)})</b><span className="leave-report-code">{statusCodeLabel(item.status)} · {LABELS[item.status]||item.status}</span><span className="leave-report-reason">{reason||"Reason not recorded"}</span></div>;})}</div></td></tr>)}
         </tbody></table></div>}
       </section>}
       {tab==="leave-approval"&&canManage&&<><div className="panel"><h3>Leave Approval · November–December 2026</h3><p className="muted">Only leave and short-leave entries recorded in November and December 2026 are shown here. Verify the physical leave form before approving.</p><div className="approval-summary"><span><b>{approvalWindowRows.filter(a=>a.approval_status==="pending").length}</b> Pending</span><span><b>{approvalWindowRows.filter(a=>a.approval_status==="approved").length}</b> Confirmed</span></div></div><div className="employee-list">{[...approvalWindowRows].sort((a,b)=>{if(a.approval_status!==b.approval_status)return a.approval_status==="pending"?-1:1;return b.attendance_date.localeCompare(a.attendance_date);}).map(a=>{const emp=employeeMap.get(a.employee_id);return <div className="employee-row leave-approval-row" key={a.id}><div><b>{emp?.employee_code||"—"} · {emp?.full_name||"Employee"}</b><small>{a.attendance_date} · {a.attendance_status} · {LABELS[a.attendance_status]||a.attendance_status} · {emp?.department||"—"}</small><span className={"leave-status "+(a.approval_status==="approved"?"approved":"pending")}>{a.approval_status==="approved"?"Confirmed":"Pending — physical form awaited"}</span></div>{a.approval_status==="pending"?<div className="actions"><button className="approve" disabled={busy} onClick={()=>void reviewAttendanceApproval(a.id)}><Check/> Approve</button></div>:<LeaveApprovalMark state="approved"/>}</div>;})}{!approvalWindowRows.length&&<div className="panel muted">No leave entries found for November–December 2026.</div>}</div></>}
