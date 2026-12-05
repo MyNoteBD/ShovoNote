@@ -788,16 +788,21 @@ export default function App({profile}:{profile:Profile}){
     setBusy(true);
     try{
       const fetchAll=async(table:string,orderColumns:string[])=>{
-        let rows:any[]=[];
-        for(let offset=0;;offset+=1000){
-          let query=supabase.from(table).select("*").eq("organization_id",profile.organization_id);
+        const getPage=(offset:number)=>{
+          let query=supabase.from(table).select("*",{count:"exact"}).eq("organization_id",profile.organization_id);
           for(const column of orderColumns)query=query.order(column,{ascending:true});
-          const {data,error}=await query.range(offset,offset+999);
-          if(error)throw new Error(table+" backup: "+error.message);
-          const page=data||[];
-          rows=rows.concat(page);
-          if(page.length<1000)break;
-        }
+          return query.range(offset,offset+999);
+        };
+        const first=await getPage(0);
+        if(first.error)throw new Error(table+" backup: "+first.error.message);
+        const rows=[...(first.data||[])];
+        const total=first.count??rows.length;
+        if(total<=1000)return rows;
+        const offsets=Array.from({length:Math.ceil(total/1000)-1},(_,i)=>(i+1)*1000);
+        const pages=await Promise.all(offsets.map(getPage));
+        const failed=pages.find(page=>page.error);
+        if(failed?.error)throw new Error(table+" backup: "+failed.error.message);
+        for(const page of pages)rows.push(...(page.data||[]));
         return rows;
       };
       const [allEmployees,allAttendance,allDailyNotes,allMonthlyNotes,allOT,allLeaves,allApprovals,allEvents]=await Promise.all([
