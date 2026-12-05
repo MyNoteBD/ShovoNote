@@ -1515,3 +1515,19 @@ button.note-open{
 .register-table-wrap .cell-editor .save-cell{min-height:24px;padding:3px 7px;font-size:10px}
 .register-table-wrap .status-approval-wrap .leave-proof-mark{pointer-events:none}
 .note-viewer .note-editor-input{width:100%;min-height:120px;box-sizing:border-box;resize:vertical}
+
+
+/* Compact note editor with integrated leave-adjustment fields. */
+.note-form-section{display:flex;flex-direction:column;gap:6px;margin:10px 0}
+.note-field-label{font-size:12px;font-weight:700;color:#34483c}
+.note-reason-input,.note-adjustment-grid input,.note-adjustment-grid select{width:100%;min-width:0;box-sizing:border-box;padding:9px 10px;border:1px solid #d5e0d9;border-radius:8px;background:#fff;color:#20352a;font:inherit;font-size:13px}
+.note-adjustment-box{margin-top:12px;padding:12px;border:1px solid #dce7df;border-radius:10px;background:#f8fbf9}
+.note-adjustment-toggle{display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer}
+.note-adjustment-toggle input{accent-color:#176b50;width:15px;height:15px}
+.note-adjustment-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.note-adjustment-grid label{display:flex;flex-direction:column;gap:5px;min-width:0;font-size:11px;font-weight:700;color:#52665a}
+.note-adjustment-grid label:last-child{grid-column:1/-1}
+.note-adjustment-preview{margin-top:12px;padding:10px;border-radius:8px;background:#edf4ef}
+.note-adjustment-preview b{font-size:11px;color:#315744}
+.note-adjustment-preview p{margin:6px 0 0;font-size:12px;line-height:1.5;color:#294536;overflow-wrap:anywhere}
+@media(max-width:560px){.note-adjustment-grid{grid-template-columns:1fr}.note-adjustment-grid label:last-child{grid-column:auto}}
