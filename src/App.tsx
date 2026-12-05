@@ -777,23 +777,62 @@ export default function App({profile}:{profile:Profile}){
     setBusy(false);
   }
   async function makeBackup(){
-    if(!canManage)return;setBusy(true);
-    const {data:allDailyNotes,error:notesError}=await supabase.from("attendance_daily_notes").select("*");
-    if(notesError){message("Daily notes backup: "+notesError.message,true);setBusy(false);return;}
-    const payload={app:"Employee Attendance System",version:1,created_at:new Date().toISOString(),organization_id:profile.organization_id,employees,attendance,attendance_daily_notes:allDailyNotes||[],overtime_entries:overtimeEntries,leave_requests:leaves,attendance_leave_approvals:attendanceLeaveApprovals,calendar_events:events};
-    const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});
-    const fileName="attendance-backup-"+today()+".json";
-    const path=profile.organization_id+"/"+Date.now()+"-"+fileName;
-    const {error:uploadError}=await supabase.storage.from("workledger-backups").upload(path,blob,{contentType:"application/json",upsert:false});
-    if(uploadError){message(uploadError.message,true);setBusy(false);return;}
-    const {error:metaError}=await supabase.from("backup_files").insert({organization_id:profile.organization_id,storage_path:path,file_name:fileName,content_type:"application/json",file_size:blob.size,uploaded_by:profile.user_id});
-    if(metaError)message("  ,   Add : "+metaError.message,true);else message("Backup  Save ");
-    await load();setBusy(false);
+    if(!canManage)return;
+    setBusy(true);
+    try{
+      const fetchAll=async(table:string,orderColumns:string[])=>{
+        let rows:any[]=[];
+        for(let offset=0;;offset+=1000){
+          let query=supabase.from(table).select("*").eq("organization_id",profile.organization_id);
+          for(const column of orderColumns)query=query.order(column,{ascending:true});
+          const {data,error}=await query.range(offset,offset+999);
+          if(error)throw new Error(table+" backup: "+error.message);
+          const page=data||[];
+          rows=rows.concat(page);
+          if(page.length<1000)break;
+        }
+        return rows;
+      };
+      const [allEmployees,allAttendance,allDailyNotes,allMonthlyNotes,allOT,allLeaves,allApprovals,allEvents]=await Promise.all([
+        fetchAll("employees",["employee_code","id"]),
+        fetchAll("attendance",["attendance_date","employee_id"]),
+        fetchAll("attendance_daily_notes",["note_date","employee_id"]),
+        fetchAll("attendance_monthly_notes",["month_start","employee_id"]),
+        fetchAll("overtime_entries",["overtime_date","employee_id"]),
+        fetchAll("leave_requests",["created_at","id"]),
+        fetchAll("attendance_leave_approvals",["attendance_date","employee_id"]),
+        fetchAll("calendar_events",["event_date","id"])
+      ]);
+      const payload={
+        app:"Snote Employee Attendance System",version:2,created_at:new Date().toISOString(),
+        organization_id:profile.organization_id,employees:allEmployees,attendance:allAttendance,
+        attendance_daily_notes:allDailyNotes,attendance_monthly_notes:allMonthlyNotes,
+        overtime_entries:allOT,leave_requests:allLeaves,
+        attendance_leave_approvals:allApprovals,calendar_events:allEvents
+      };
+      const blob=new Blob([JSON.stringify(payload)],{type:"application/json"});
+      const fileName="snote-backup-"+today()+".json";
+      const path=profile.organization_id+"/"+Date.now()+"-"+fileName;
+      const {error:uploadError}=await supabase.storage.from("workledger-backups").upload(path,blob,{contentType:"application/json",upsert:false});
+      if(uploadError)throw new Error("Backup upload failed: "+uploadError.message);
+      const {error:metaError}=await supabase.from("backup_files").insert({
+        organization_id:profile.organization_id,storage_path:path,file_name:fileName,
+        content_type:"application/json",file_size:blob.size,uploaded_by:profile.user_id
+      });
+      if(metaError){
+        await supabase.storage.from("workledger-backups").remove([path]);
+        throw new Error("Backup metadata could not be saved: "+metaError.message);
+      }
+      message("Complete backup saved. "+allAttendance.length+" attendance rows and "+allDailyNotes.length+" daily notes included.");
+      await load();
+    }catch(error){
+      message(error instanceof Error?error.message:"Backup failed. Please retry.",true);
+    }finally{setBusy(false);}
   }
   async function downloadBackup(path:string,name:string){
     const {data,error}=await supabase.storage.from("workledger-backups").download(path);
     if(error){message(error.message,true);return;}
-    if(data){const url=URL.createObjectURL(data);const a=document.createElement("a");a.href=url;a.download=name;a.click();URL.revokeObjectURL(url);}
+    if(data)downloadBlob(data,name,"application/json");
   }
   async function restoreBackup(file:File){
     if(!canManage)return;
@@ -805,7 +844,7 @@ export default function App({profile}:{profile:Profile}){
       const groups:[string,any[]][]=[["employees",raw.employees||[]],["attendance",raw.attendance||[]],["attendance_leave_approvals",raw.attendance_leave_approvals||[]],["attendance_monthly_notes",raw.attendance_monthly_notes||[]],["attendance_daily_notes",raw.attendance_daily_notes||[]],["overtime_entries",raw.overtime_entries||[]],["leave_requests",raw.leave_requests||[]],["calendar_events",raw.calendar_events||[]]];
       for(const [table,rows] of groups){
         if(!rows.length)continue;
-        const safe=rows.map(row=>{const copy={...row};delete copy.created_at;return copy;});
+        const safe=rows.map(row=>({...row}));
         const {error}=await supabase.from(table).upsert(safe);
         if(error)throw new Error(table+": "+error.message);
       }
