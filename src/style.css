@@ -1162,3 +1162,27 @@ button.note-open{
   .leave-approval-row .actions{margin-left:auto}
   .approval-summary span{padding:6px 9px;font-size:11px}
 }
+
+
+/* Make the attendance approval state unmistakable in every register view. */
+.leave-proof-mark{
+  flex:0 0 16px!important;
+  width:16px!important;
+  height:16px!important;
+  min-width:16px!important;
+  font-size:10px!important;
+  font-weight:900!important;
+  margin-left:4px!important;
+  border-width:1.5px!important;
+}
+.leave-proof-mark.pending{
+  color:#b4232f!important;
+  background:#ffe1e4!important;
+  border-color:#d92d3e!important;
+}
+.leave-proof-mark.approved{
+  color:#087443!important;
+  background:#d7f5e3!important;
+  border-color:#169b5b!important;
+}
+.table-wrap .cell-editor .leave-proof-mark{align-self:center!important;}
