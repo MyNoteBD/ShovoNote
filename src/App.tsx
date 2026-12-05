@@ -76,9 +76,9 @@ function Field({label,children}:{label:string;children:ReactNode}){
   return <label className="field"><span>{label}</span>{children}</label>;
 }
 const NOTE_REASON_GROUPS = [
-  {label:"অসুস্থতা",options:["Fever","Headache","Stomach Problem","Viral Infection","Physical Weakness","Medical Checkup","Doctor Appointment","Hospital Visit","Other Illness"]},
+  {label:"Illness",options:["Fever","Headache","Stomach Problem","Viral Infection","Physical Weakness","Medical Checkup","Doctor Appointment","Hospital Visit","Other Illness"]},
   {label:"Family Emergency",options:["Father Illness","Mother Illness","Spouse Illness","Child Illness","Other Family Member Illness","Family Medical Emergency","Death in Family","Funeral Ceremony","Other Family Emergency"]},
-  {label:"অনুষ্ঠান",options:["Own Marriage Ceremony","Relative's Wedding Ceremony","Family Invitation","Religious Ceremony","Social Event","Other Ceremony"]},
+  {label:"Ceremony",options:["Own Marriage Ceremony","Relative's Wedding Ceremony","Family Invitation","Religious Ceremony","Social Event","Other Ceremony"]},
   {label:"Others",options:["Late Arrival","Urgent Household Work","Childcare","Other Specific Reason"]}
 ] as const;
 const NOTE_REASON_GROUP_LABELS:string[] = NOTE_REASON_GROUPS.map(group=>group.label);
@@ -97,7 +97,9 @@ function parseReasonSelection(value:string){
   }
   const legacy:Record<string,{group:string;sub:string;other:string}> = {
     "Personal Reason":{group:"Others",sub:"Other Specific Reason",other:"Personal Reason"},
-    "Medical Reason":{group:"অসুস্থতা",sub:"Other Illness",other:""},
+    "Medical Reason":{group:"Illness",sub:"Other Illness",other:""},
+    "অসুস্থতা":{group:"Illness",sub:"Other Illness",other:""},
+    "অনুষ্ঠান":{group:"Ceremony",sub:"Other Ceremony",other:""},
     "Family Emergency":{group:"Family Emergency",sub:"Other Family Emergency",other:""},
     "Transportation Problem":{group:"Others",sub:"Other Specific Reason",other:"Transportation Problem"},
     "Late Arrival":{group:"Others",sub:"Late Arrival",other:""},
@@ -118,6 +120,12 @@ function parseDailyNote(raw:string):DailyNoteMeta{
     }catch{/* retain the original note if metadata is malformed */}
   }
   return {noteText:raw||"",reason:"",adjustmentEnabled:false,leaveDate:"",dutyDate:"",duration:"1"};
+}
+function formatLeaveDate(value:string){
+  if(!value)return "";
+  const [year,month,day]=value.split("-").map(Number);
+  if(!year||!month||!day)return value;
+  return new Date(year,month-1,day).toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"});
 }
 function formatAdjustmentDate(value:string){
   if(!value)return "";
@@ -757,5 +765,5 @@ export default function App({profile}:{profile:Profile}){
 }
 function LeaveTable({leaves,employeeMap,canReview=false,onReview}:{leaves:Leave[];employeeMap:Map<string,Employee>;canReview?:boolean;onReview?:(id:string,status:string)=>void}){
   if(!leaves.length)return <div className="panel muted">No Leave Records available।</div>;
-  return <div className="employee-list">{leaves.map(l=><div className="employee-row leave-row" key={l.id}><div><b>{employeeMap.get(l.employee_id)?.full_name||"Employee"} · {l.leave_type}</b><small>{l.start_date} → {l.end_date} · {l.reason||"Reason provided available"} · <span className={"leave-status "+l.status}>{l.status==="pending"?"Pending":l.status==="approved"?"Approved":"Rejected"}</span></small></div>{canReview&&l.status==="pending"&&<div className="actions"><button className="approve" onClick={()=>onReview?.(l.id,"approved")}><Check/> Approve</button><button className="reject" onClick={()=>onReview?.(l.id,"rejected")}><X/> Reject</button></div>}</div>)}</div>;
+  return <div className="employee-list">{leaves.map(l=><div className="employee-row leave-row" key={l.id}><div><b>{employeeMap.get(l.employee_id)?.full_name||"Employee"} · {l.leave_type}</b><small>{formatLeaveDate(l.start_date)} → {formatLeaveDate(l.end_date)} · {l.reason||"Reason provided available"} · <span className={"leave-status "+l.status}>{l.status==="pending"?"Pending":l.status==="approved"?"Approved":"Rejected"}</span></small></div>{canReview&&l.status==="pending"&&<div className="actions"><button className="approve" onClick={()=>onReview?.(l.id,"approved")}><Check/> Approve</button><button className="reject" onClick={()=>onReview?.(l.id,"rejected")}><X/> Reject</button></div>}</div>)}</div>;
 }
