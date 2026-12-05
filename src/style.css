@@ -1423,3 +1423,84 @@ button.note-open{
   .register-table-wrap table tbody td{height:44px!important}
   .register-table-wrap .status-read{min-width:34px!important}
 }
+
+
+/* Keep each attendance code intact on one line; approval is a separate slim line below it. */
+.register-table-wrap .status-approval-wrap{
+  display:inline-flex!important;
+  flex:0 0 48px!important;
+  width:48px!important;
+  min-width:48px!important;
+  flex-direction:column!important;
+  align-items:stretch!important;
+  justify-content:center!important;
+  gap:2px!important;
+  vertical-align:middle!important;
+  white-space:nowrap!important;
+}
+.register-table-wrap .status-approval-wrap>.status-read,
+.register-table-wrap .status-approval-wrap>select.status{
+  display:inline-flex!important;
+  flex:0 0 48px!important;
+  width:48px!important;
+  min-width:48px!important;
+  max-width:48px!important;
+  height:28px!important;
+  min-height:28px!important;
+  box-sizing:border-box!important;
+  align-items:center!important;
+  justify-content:center!important;
+  margin:0!important;
+  padding:3px 2px!important;
+  white-space:nowrap!important;
+  text-align:center!important;
+  text-align-last:center!important;
+  overflow:visible!important;
+}
+.register-table-wrap .status-approval-wrap>.half-status{
+  flex-direction:row!important;
+  gap:4px!important;
+}
+.register-table-wrap .status-approval-wrap>.half-status>b{
+  display:inline-block!important;
+  white-space:nowrap!important;
+  font-size:10px!important;
+}
+.register-table-wrap .status-approval-wrap .status-fraction{
+  flex:0 0 9px!important;
+  min-width:9px!important;
+  white-space:nowrap!important;
+}
+.register-table-wrap .status-approval-wrap>.leave-proof-mark{
+  display:block!important;
+  flex:0 0 3px!important;
+  width:48px!important;
+  min-width:48px!important;
+  height:3px!important;
+  min-height:3px!important;
+  margin:0!important;
+  padding:0!important;
+  border:0!important;
+  border-radius:3px!important;
+  font-size:0!important;
+  line-height:0!important;
+  color:transparent!important;
+  overflow:hidden!important;
+}
+.register-table-wrap .status-approval-wrap>.leave-proof-mark.approved{background:#169b5b!important}
+.register-table-wrap .status-approval-wrap>.leave-proof-mark.pending{background:#d92d3e!important}
+.register-table-wrap .cell-editor{
+  align-items:center!important;
+  gap:5px!important;
+}
+.register-table-wrap .date-cell-content{
+  display:flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  gap:4px!important;
+  white-space:nowrap!important;
+}
+.register-table-wrap .date-cell-content .note-indicator{
+  flex:0 0 14px!important;
+  margin:0!important;
+}
