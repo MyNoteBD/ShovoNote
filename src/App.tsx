@@ -550,7 +550,7 @@ export default function App({profile}:{profile:Profile}){
   const currentTitle=tabs.find(t=>t.id===tab)?.label||"Employee Attendance System";
   return <div className="shell">
     <main className="main">
-      <header className="topbar"><div className="brand"><div className="brand-mark">SN</div><div><h1>ShovoNote</h1><p>{currentTitle} · Developed by Shovo Sarker</p></div></div><div className="actions"><button className="icon-btn" onClick={()=>void load()} title="Refresh"><RefreshCw/></button><button className="icon-btn" onClick={()=>window.print()} title="Print / PDF"><Printer/></button><button onClick={()=>supabase.auth.signOut()}><LogOut/> Sign Out</button></div></header>
+      <header className="topbar"><div className="brand"><img className="brand-logo" src="/snote-logo.svg" alt="Snote — Employee Attendance System" /><div className="brand-caption"><p>{currentTitle} · Developed by Shovo Sarker</p></div></div><div className="actions"><button className="icon-btn" onClick={()=>void load()} title="Refresh"><RefreshCw/></button><button className="icon-btn" onClick={()=>window.print()} title="Print / PDF"><Printer/></button><button onClick={()=>supabase.auth.signOut()}><LogOut/> Sign Out</button></div></header>
       <nav className="top-navigation">{tabs.map(t=><button key={t.id} className={tab===t.id?"active":""} onClick={()=>setTab(t.id)}>{t.icon}{t.label}</button>)}</nav>
       {notice&&<div className={noticeError?"notice error":"notice success"}>{notice}</div>}
       {tab!=="access"&&tab!=="backups"&&<section className="stats">

@@ -1527,3 +1527,12 @@ button.note-open{
   font-weight:600!important;
   line-height:1.05!important;
 }
+
+
+/* Snote identity: generated logo and responsive header sizing */
+.topbar .brand{align-items:center;gap:14px}
+.topbar .brand-logo{display:block;width:238px;height:92px;max-width:100%;object-fit:contain;object-position:left center;flex:0 1 auto}
+.topbar .brand-caption{min-width:0}
+.topbar .brand-caption p{margin:0;color:#718096;font-size:11px;font-weight:600;white-space:nowrap}
+@media(max-width:650px){.topbar .brand{gap:7px}.topbar .brand-logo{width:174px;height:68px}.topbar .brand-caption p{font-size:9px;white-space:normal;max-width:115px}}
+@media(max-width:380px){.topbar .brand-logo{width:142px;height:58px}.topbar .brand-caption{display:none}}
