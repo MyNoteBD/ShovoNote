@@ -73,9 +73,9 @@ function Field({label,children}:{label:string;children:ReactNode}){
   return <label className="field"><span>{label}</span>{children}</label>;
 }
 type DailyNoteMeta = { noteText:string; reason:string; adjustmentEnabled:boolean; leaveDate:string; dutyDate:string; duration:string };
-const NOTE_META_MARKER = "\\n\\n<!--SHOVONOTE_ADJUSTMENT:";
+const NOTE_META_MARKER = "\n\n<!--SHOVONOTE_ADJUSTMENT:";
 function parseDailyNote(raw:string):DailyNoteMeta{
-  const match=raw.match(/\\n\\n<!--SHOVONOTE_ADJUSTMENT:([\\s\\S]*?)-->$/);
+  const match=raw.match(/\n\n<!--SHOVONOTE_ADJUSTMENT:([\s\S]*?)-->$/);
   if(match){
     try{
       const meta=JSON.parse(decodeURIComponent(match[1])) as DailyNoteMeta;
@@ -103,7 +103,7 @@ function displayDailyNote(raw:string){
   return (marker>=0?raw.slice(0,marker):raw).trim();
 }
 function serializeDailyNote(meta:DailyNoteMeta,employee:string,controlNo:string){
-  const visible=[meta.noteText.trim(),meta.reason.trim()?"Reason: "+meta.reason.trim():"",meta.adjustmentEnabled&&meta.leaveDate&&meta.dutyDate?"Adjustment: "+adjustmentSentence(employee,controlNo,meta.leaveDate,meta.dutyDate,meta.duration):""].filter(Boolean).join("\\n\\n");
+  const visible=[meta.noteText.trim(),meta.reason.trim()?"Reason: "+meta.reason.trim():"",meta.adjustmentEnabled&&meta.leaveDate&&meta.dutyDate?"Adjustment: "+adjustmentSentence(employee,controlNo,meta.leaveDate,meta.dutyDate,meta.duration):""].filter(Boolean).join("\n\n");
   const data=encodeURIComponent(JSON.stringify(meta));
   return visible+NOTE_META_MARKER+data+"-->";
 }
