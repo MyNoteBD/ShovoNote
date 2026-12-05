@@ -6,7 +6,8 @@ import type { Profile } from "./AuthGate";
 import {
   LogOut, Users, CalendarDays, Download, RefreshCw, Phone, ChevronLeft,
   ChevronRight, Search, Printer, ClipboardList, Shield, HardDrive, Plus,
-  Check, X, Pencil, Upload, FileDown, UserRound, CalendarCheck, Clock
+  Check, X, Pencil, Upload, FileDown, UserRound, CalendarCheck, Clock,
+  Camera, Mail, MapPin, Droplet, Save, UserCircle2
 } from "lucide-react";
 
 type Employee = {
@@ -14,6 +15,13 @@ type Employee = {
   designation?:string|null; email?:string|null; phone:string|null;
   joining_date?:string|null; emergency_contact?:string|null; is_active:boolean;
 };
+type EmployeePersonalProfile = {
+  employee_id:string; organization_id:string; personal_phone:string|null; personal_email:string|null;
+  emergency_contact_name:string|null; emergency_phone:string|null; emergency_relation:string|null;
+  blood_group:string|null; date_of_birth:string|null; present_address:string|null;
+  permanent_address:string|null; avatar_path:string|null; updated_at:string;
+};
+type EmployeeProfileDraft = Omit<EmployeePersonalProfile,"employee_id"|"organization_id"|"avatar_path"|"updated_at">;
 type Attendance = { id?:string; employee_id:string; attendance_date:string; status:string; note?:string|null };
 type DailyNote = { id:string; employee_id:string; note_date:string; note:string };
 type AttendanceLeaveApproval = { id:string; attendance_id:string; employee_id:string; attendance_date:string; attendance_status:string; approval_status:"pending"|"approved"|"not_required"; created_at:string; reviewed_at:string|null; reviewed_by:string|null };
@@ -198,6 +206,10 @@ export default function App({profile}:{profile:Profile}){
   const [myLeaveLoading,setMyLeaveLoading]=useState(false);
   const [events,setEvents]=useState<Event[]>(cacheSeed?.events||[]);
   const [users,setUsers]=useState<UserProfile[]>(cacheSeed?.users||[]);
+  const [employeeProfiles,setEmployeeProfiles]=useState<EmployeePersonalProfile[]>([]);
+  const [selectedProfileEmployeeId,setSelectedProfileEmployeeId]=useState(profile.employee_id||"");
+  const [profileDraft,setProfileDraft]=useState<EmployeeProfileDraft>({personal_phone:"",personal_email:"",emergency_contact_name:"",emergency_phone:"",emergency_relation:"",blood_group:"",date_of_birth:"",present_address:"",permanent_address:""});
+  const [profileAvatarUrl,setProfileAvatarUrl]=useState("");
   const [backups,setBackups]=useState<BackupRow[]>(cacheSeed?.backups||[]);
   const [tab,setTab]=useState(()=>{try{return localStorage.getItem("shovonote:last-tab:"+profile.user_id)||"month";}catch{return "month";}});
   const [month,setMonth]=useState(()=>{try{const saved=localStorage.getItem("shovonote:last-month:"+profile.user_id);const parsed=saved?new Date(saved+"T00:00:00"):new Date();return profile.role==="staff"&&parsed<new Date("2026-12-01T00:00:00")?new Date(2026,11,1):parsed;}catch{return new Date();}});
@@ -272,6 +284,9 @@ export default function App({profile}:{profile:Profile}){
   }),{employees:0,entries:0,days:0,official:0,casual:0,sick:0,other:0}),[leaveReportRows]);
   const leaveReportNoteLookup=useMemo(()=>new Map(leaveReportNotes.map(n=>[n.employee_id+"|"+n.note_date,n.note])),[leaveReportNotes]);
   const selectedEmployeeRow=employeeMap.get(selectedEmployee);
+  const activeProfileEmployeeId=canManage?selectedProfileEmployeeId:profile.employee_id||"";
+  const activeProfileEmployee=employeeMap.get(activeProfileEmployeeId);
+  const activeEmployeeProfile=employeeProfiles.find(row=>row.employee_id===activeProfileEmployeeId);
   const days=Array.from({length:new Date(year,month.getMonth()+1,0).getDate()},(_,i)=>i+1);
   const years=profile.role==="staff"&&year===2026?[11]:Array.from({length:12},(_,i)=>i);
 
@@ -310,9 +325,10 @@ export default function App({profile}:{profile:Profile}){
       fetchPaged<AttendanceLeaveApproval>("attendance_leave_approvals","id,attendance_id,employee_id,attendance_date,attendance_status,approval_status,created_at,reviewed_at,reviewed_by","attendance_date"),
       supabase.from("calendar_events").select("id,event_date,event_type,title,notes").gte("event_date",yearFirst).lte("event_date",yearLast).order("event_date"),
       canManage?supabase.from("profiles").select("user_id,organization_id,role,employee_id,display_name,password_change_required").order("display_name"):Promise.resolve({data:cached?.users||[],error:null}),
-      canManage?supabase.from("backup_files").select("id,file_name,storage_path,file_size,created_at").order("created_at",{ascending:false}):Promise.resolve({data:cached?.backups||[],error:null})
+      canManage?supabase.from("backup_files").select("id,file_name,storage_path,file_size,created_at").order("created_at",{ascending:false}):Promise.resolve({data:cached?.backups||[],error:null}),
+      supabase.from("employee_profiles").select("*")
     ]);}catch(error){message("Unable to load data: "+(error instanceof Error?error.message:"Please check your connection and retry."),true);setBusy(false);return;}
-    const [empRes,attRes,noteRes,otRes,leaveRes,approvalRes,eventRes,userRes,backupRes]=tasks;
+    const [empRes,attRes,noteRes,otRes,leaveRes,approvalRes,eventRes,userRes,backupRes,employeeProfileRes]=tasks;
     let refreshOk=true;
     if(empRes.error){message("Employee: "+empRes.error.message,true);refreshOk=false;}else{const sorted=sortEmployees((empRes.data||[]) as Employee[]);setEmployees(sorted);if(!selectedEmployee&&sorted[0])setSelectedEmployee(profile.employee_id||sorted[0].id);}
     if(attRes.error){message("Attendance: "+attRes.error.message,true);refreshOk=false;}else setAttendance(attRes.rows);
@@ -336,6 +352,7 @@ export default function App({profile}:{profile:Profile}){
     if(approvalRes.error){message("Leave Approval: "+approvalRes.error.message,true);refreshOk=false;}else setAttendanceLeaveApprovals(approvalRes.rows);
     if(eventRes.error){message("Calendar: "+eventRes.error.message,true);refreshOk=false;}else setEvents((eventRes.data||[]) as Event[]);
     if(canManage){if(userRes.error||backupRes.error)refreshOk=false;if(!userRes.error)setUsers((userRes.data||[]) as UserProfile[]);if(!backupRes.error)setBackups((backupRes.data||[]) as BackupRow[]);}
+    if(employeeProfileRes.error){message("Employee Profiles: "+employeeProfileRes.error.message,true);refreshOk=false;}else setEmployeeProfiles((employeeProfileRes.data||[]) as EmployeePersonalProfile[]);
     if(refreshOk){
       const snapshot:AppDataCache={version:1,savedAt:Date.now(),employees:sortEmployees((empRes.data||[]) as Employee[]),attendance:attRes.rows,dailyNotes:noteRes.rows,overtimeEntries:otRes.rows,leaves:(leaveRes.data||[]) as Leave[],attendanceLeaveApprovals:approvalRes.rows,events:(eventRes.data||[]) as Event[],users:canManage?((userRes.data||[]) as UserProfile[]):(cached?.users||[]),backups:canManage?((backupRes.data||[]) as BackupRow[]):(cached?.backups||[])};
       try{localStorage.setItem(appCacheKey(profile.user_id,profile.organization_id,year),JSON.stringify(snapshot));}catch{message("Data refreshed, but device storage is full. Clear browser cache to enable offline cache.",true);}
@@ -343,6 +360,18 @@ export default function App({profile}:{profile:Profile}){
     setBusy(false);
   }
   useEffect(()=>{void load();},[year,profile.user_id]);
+  useEffect(()=>{if(canManage&&!selectedProfileEmployeeId&&employees.length)setSelectedProfileEmployeeId(employees[0].id);},[canManage,selectedProfileEmployeeId,employees]);
+  useEffect(()=>{
+    if(tab!=="profile"||!activeProfileEmployeeId)return;
+    const row=employeeProfiles.find(item=>item.employee_id===activeProfileEmployeeId);
+    setProfileDraft({personal_phone:row?.personal_phone||"",personal_email:row?.personal_email||"",emergency_contact_name:row?.emergency_contact_name||"",emergency_phone:row?.emergency_phone||"",emergency_relation:row?.emergency_relation||"",blood_group:row?.blood_group||"",date_of_birth:row?.date_of_birth||"",present_address:row?.present_address||"",permanent_address:row?.permanent_address||""});
+  },[tab,activeProfileEmployeeId,employeeProfiles]);
+  useEffect(()=>{
+    let cancelled=false;
+    if(tab!=="profile"||!activeEmployeeProfile?.avatar_path){setProfileAvatarUrl("");return;}
+    supabase.storage.from("employee-avatars").createSignedUrl(activeEmployeeProfile.avatar_path,3600).then(({data,error})=>{if(!cancelled)setProfileAvatarUrl(error?"":data?.signedUrl||"");});
+    return ()=>{cancelled=true;};
+  },[tab,activeProfileEmployeeId,activeEmployeeProfile?.avatar_path]);
   useEffect(()=>{
     if(tab!=="leave-report"||!canSeeAll)return;
     let cancelled=false;
@@ -778,6 +807,31 @@ export default function App({profile}:{profile:Profile}){
     else message(`Password reset for ${controlNumber}. Temporary password: 12345678. The employee must create a new password at next login.`);
     await load();setBusy(false);
   }
+  async function saveEmployeeProfile(){
+    if(!activeProfileEmployeeId||!activeProfileEmployee){message("Select an employee profile first.",true);return;}
+    if(profileDraft.personal_phone&&!/^[+0-9()\\s-]{7,20}$/.test(profileDraft.personal_phone)){message("Enter a valid personal phone number.",true);return;}
+    if(profileDraft.emergency_phone&&!/^[+0-9()\\s-]{7,20}$/.test(profileDraft.emergency_phone)){message("Enter a valid emergency phone number.",true);return;}
+    setBusy(true);
+    const payload={employee_id:activeProfileEmployeeId,organization_id:profile.organization_id,...Object.fromEntries(Object.entries(profileDraft).map(([key,value])=>[key,value?.trim()?value.trim():null]))};
+    const {data,error}=await supabase.from("employee_profiles").upsert(payload,{onConflict:"employee_id"}).select("*").single();
+    if(error)message("Profile could not be saved: "+error.message,true);
+    else{setEmployeeProfiles(rows=>[...rows.filter(row=>row.employee_id!==activeProfileEmployeeId),data as EmployeePersonalProfile]);message("Employee profile saved successfully.");}
+    setBusy(false);
+  }
+  async function uploadEmployeeAvatar(file?:File){
+    if(!file||!activeProfileEmployeeId)return;
+    if(!["image/jpeg","image/png","image/webp"].includes(file.type)){message("Choose a JPG, PNG or WebP image.",true);return;}
+    if(file.size>3*1024*1024){message("Profile picture must be 3 MB or smaller.",true);return;}
+    setBusy(true);
+    const path=activeProfileEmployeeId+"/profile-photo";
+    const {error:uploadError}=await supabase.storage.from("employee-avatars").upload(path,file,{upsert:true,contentType:file.type,cacheControl:"3600"});
+    if(uploadError){message("Photo upload failed: "+uploadError.message,true);setBusy(false);return;}
+    const payload={employee_id:activeProfileEmployeeId,organization_id:profile.organization_id,...Object.fromEntries(Object.entries(profileDraft).map(([key,value])=>[key,value?.trim()?value.trim():null])),avatar_path:path};
+    const {data,error}=await supabase.from("employee_profiles").upsert(payload,{onConflict:"employee_id"}).select("*").single();
+    if(error)message("Photo uploaded but profile could not be updated: "+error.message,true);
+    else{setEmployeeProfiles(rows=>[...rows.filter(row=>row.employee_id!==activeProfileEmployeeId),data as EmployeePersonalProfile]);message("Profile picture updated.");}
+    setBusy(false);
+  }
   async function changeOwnPassword(){
     if(newAccountPassword.length<8){message("New password must contain at least 8 characters.",true);return;}
     if(newAccountPassword!==confirmAccountPassword){message("New passwords do not match.",true);return;}
@@ -809,7 +863,7 @@ export default function App({profile}:{profile:Profile}){
         for(const page of pages)rows.push(...(page.data||[]));
         return rows;
       };
-      const [allEmployees,allAttendance,allDailyNotes,allMonthlyNotes,allOT,allLeaves,allApprovals,allEvents]=await Promise.all([
+      const [allEmployees,allAttendance,allDailyNotes,allMonthlyNotes,allOT,allLeaves,allApprovals,allEvents,allEmployeeProfiles]=await Promise.all([
         fetchAll("employees",["employee_code","id"]),
         fetchAll("attendance",["attendance_date","employee_id"]),
         fetchAll("attendance_daily_notes",["note_date","employee_id"]),
@@ -817,14 +871,15 @@ export default function App({profile}:{profile:Profile}){
         fetchAll("overtime_entries",["overtime_date","employee_id"]),
         fetchAll("leave_requests",["created_at","id"]),
         fetchAll("attendance_leave_approvals",["attendance_date","employee_id"]),
-        fetchAll("calendar_events",["event_date","id"])
+        fetchAll("calendar_events",["event_date","id"]),
+        fetchAll("employee_profiles",["employee_id"])
       ]);
       const payload={
         app:"Snote Employee Attendance System",version:2,created_at:new Date().toISOString(),
         organization_id:profile.organization_id,employees:allEmployees,attendance:allAttendance,
         attendance_daily_notes:allDailyNotes,attendance_monthly_notes:allMonthlyNotes,
         overtime_entries:allOT,leave_requests:allLeaves,
-        attendance_leave_approvals:allApprovals,calendar_events:allEvents
+        attendance_leave_approvals:allApprovals,calendar_events:allEvents,employee_profiles:allEmployeeProfiles
       };
       const blob=new Blob([JSON.stringify(payload)],{type:"application/json"});
       const fileName="snote-backup-"+today()+".json";
@@ -857,7 +912,7 @@ export default function App({profile}:{profile:Profile}){
     try{
       const raw=JSON.parse(await file.text());
       if(raw.organization_id!==profile.organization_id)throw new Error("This backup belongs to a different organization.");
-      const groups:[string,any[]][]=[["employees",raw.employees||[]],["attendance",raw.attendance||[]],["attendance_leave_approvals",raw.attendance_leave_approvals||[]],["attendance_monthly_notes",raw.attendance_monthly_notes||[]],["attendance_daily_notes",raw.attendance_daily_notes||[]],["overtime_entries",raw.overtime_entries||[]],["leave_requests",raw.leave_requests||[]],["calendar_events",raw.calendar_events||[]]];
+      const groups:[string,any[]][]=[["employees",raw.employees||[]],["attendance",raw.attendance||[]],["attendance_leave_approvals",raw.attendance_leave_approvals||[]],["attendance_monthly_notes",raw.attendance_monthly_notes||[]],["attendance_daily_notes",raw.attendance_daily_notes||[]],["overtime_entries",raw.overtime_entries||[]],["leave_requests",raw.leave_requests||[]],["calendar_events",raw.calendar_events||[]],["employee_profiles",raw.employee_profiles||[]]];
       for(const [table,rows] of groups){
         if(!rows.length)continue;
         const safe=rows.map(row=>({...row}));
@@ -877,6 +932,7 @@ export default function App({profile}:{profile:Profile}){
   }
 
   const tabs=[
+    {id:"profile",label:"Profile",icon:<UserCircle2/>},
     ...(canSeeAll?[{id:"month",label:"Monthly Register",icon:<CalendarDays/>},{id:"year",label:"Annual Calendar",icon:<CalendarCheck/>},{id:"employees",label:"Employee",icon:<Users/>}]:[{id:"mine",label:"My Attendance",icon:<UserRound/>}]),
     ...(!canSeeAll?[{id:"my-leave-history",label:"My Leave History",icon:<ClipboardList/>}]:[]),
     {id:"overtime",label:"OT Entry",icon:<Clock/>},
@@ -975,6 +1031,33 @@ export default function App({profile}:{profile:Profile}){
       {tab==="leaves"&&<><div className="panel"><h3>{canManage?"Leave  ":"Leave  Submit Date"}</h3>{profile.role==="staff"&&<form onSubmit={submitLeave} className="form-grid"><Field label="Leave Type"><select value={leaveForm.leave_type} onChange={e=>setLeaveForm({...leaveForm,leave_type:e.target.value})}>{["C/L","O/L","S/L","H/L"].map(s=><option key={s} value={s}>{s} · {LABELS[s]}</option>)}</select></Field><Field label="Start "><input type="date" required min={profile.role==="staff"?"2026-12-01":undefined} value={leaveForm.start_date} onChange={e=>setLeaveForm({...leaveForm,start_date:e.target.value})}/></Field><Field label="End "><input type="date" required min={profile.role==="staff"&&leaveForm.start_date<"2026-12-01"?"2026-12-01":leaveForm.start_date} value={leaveForm.end_date} onChange={e=>setLeaveForm({...leaveForm,end_date:e.target.value})}/></Field><Field label="Reason"><input value={leaveForm.reason} onChange={e=>setLeaveForm({...leaveForm,reason:e.target.value})}/></Field><button className="primary" disabled={busy}> Submit Date</button></form>}</div>
         <LeaveTable leaves={canSeeAll?leaves:leaves.filter(l=>l.employee_id===profile.employee_id)} employeeMap={employeeMap} canReview={canManage} onReview={reviewLeave}/></>}
       {tab==="calendar"&&<>{canManage&&<div className="panel"><h3>Leave / Holiday / Weekly Off Add Please</h3><form className="form-grid" onSubmit={saveEvent}><Field label=""><input type="date" required value={eventForm.event_date} onChange={e=>setEventForm({...eventForm,event_date:e.target.value})}/></Field><Field label="Type"><select value={eventForm.event_type} onChange={e=>setEventForm({...eventForm,event_type:e.target.value})}><option value="HOLIDAY">Holiday / Public Leave</option><option value="WEEKLY_OFF">Weekly Off / Weekly Off</option><option value="NOTICE">Other Notice</option></select></Field><Field label="Title"><input required value={eventForm.title} onChange={e=>setEventForm({...eventForm,title:e.target.value})}/></Field><Field label="Description"><input value={eventForm.notes} onChange={e=>setEventForm({...eventForm,notes:e.target.value})}/></Field><button className="primary" disabled={busy}><Plus/> Event Add Please</button></form><p className="muted">Adding a Holiday will mark all active employees as H. Adding a Weekly Off will mark them as W/O.</p></div>}<div className="employee-list">{events.map(ev=><div className="employee-row" key={ev.id}><div><b>{ev.event_date} · {ev.title}</b><small>{ev.event_type==="HOLIDAY"?"Holiday":ev.event_type==="WEEKLY_OFF"?"Weekly Off":"Notice"} · {ev.notes||""}</small></div>{canManage&&<button onClick={()=>void deleteEvent(ev.id)}><X/> Delete</button>}</div>)}</div></>}
+      {tab==="profile"&&<section className="profile-page">
+        <div className="panel profile-panel">
+          <div className="profile-page-heading"><div><h3>Employee Profile</h3><p className="muted">Keep your essential contact and emergency details up to date for office records.</p></div>{canManage&&<Field label="Select Employee"><select value={activeProfileEmployeeId} onChange={e=>setSelectedProfileEmployeeId(e.target.value)}>{sortEmployees(employees).map(emp=><option key={emp.id} value={emp.id}>{emp.employee_code} · {emp.full_name}</option>)}</select></Field>}</div>
+          {!activeProfileEmployee?<div className="muted">This account is not linked to an employee record. Ask the administrator to link your Control Number before creating an employee profile.</div>:<>
+            <div className="profile-identity">
+              <div className="profile-avatar">{profileAvatarUrl?<img src={profileAvatarUrl} alt="Employee profile"/>:<span>{activeProfileEmployee.full_name.split(/\\s+/).map(part=>part[0]).slice(0,2).join("").toUpperCase()}</span>}</div>
+              <div className="profile-identity-main"><h2>{activeProfileEmployee.full_name}</h2><b>Control No. {activeProfileEmployee.employee_code}</b><p>{[activeProfileEmployee.designation,activeProfileEmployee.department].filter(Boolean).join(" · ")||"Employee"}</p><small>Joining Date: {activeProfileEmployee.joining_date||"Not recorded"}</small></div>
+              {(canManage||profile.role==="staff")&&<label className="profile-photo-button"><Camera size={16}/> {busy?"Please wait…":"Upload Photo"}<input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} hidden onChange={e=>{const file=e.target.files?.[0];if(file)void uploadEmployeeAvatar(file);e.currentTarget.value="";}}/></label>}
+            </div>
+            <div className="profile-readonly-grid"><div><span>Work Phone</span><b>{activeProfileEmployee.phone||"Not recorded"}</b></div><div><span>Work Email</span><b>{activeProfileEmployee.email||"Not recorded"}</b></div><div><span>Department</span><b>{activeProfileEmployee.department||"Not recorded"}</b></div><div><span>Designation</span><b>{activeProfileEmployee.designation||"Not recorded"}</b></div></div>
+            <div className="profile-section-title"><h4>Personal & Emergency Information</h4><span>Visible to authorized office administrators</span></div>
+            <form className="form-grid profile-form" onSubmit={e=>{e.preventDefault();void saveEmployeeProfile();}}>
+              <Field label="Personal Phone"><input type="tel" maxLength={20} value={profileDraft.personal_phone||""} disabled={busy||!(canManage||profile.role==="staff")} placeholder="e.g. 01XXXXXXXXX" onChange={e=>setProfileDraft({...profileDraft,personal_phone:e.target.value})}/></Field>
+              <Field label="Personal Email"><input type="email" maxLength={120} value={profileDraft.personal_email||""} disabled={busy||!(canManage||profile.role==="staff")} placeholder="name@example.com" onChange={e=>setProfileDraft({...profileDraft,personal_email:e.target.value})}/></Field>
+              <Field label="Emergency Contact Name"><input maxLength={100} value={profileDraft.emergency_contact_name||""} disabled={busy||!(canManage||profile.role==="staff")} onChange={e=>setProfileDraft({...profileDraft,emergency_contact_name:e.target.value})}/></Field>
+              <Field label="Emergency Phone"><input type="tel" maxLength={20} value={profileDraft.emergency_phone||""} disabled={busy||!(canManage||profile.role==="staff")} placeholder="Emergency contact number" onChange={e=>setProfileDraft({...profileDraft,emergency_phone:e.target.value})}/></Field>
+              <Field label="Relationship"><select value={profileDraft.emergency_relation||""} disabled={busy||!(canManage||profile.role==="staff")} onChange={e=>setProfileDraft({...profileDraft,emergency_relation:e.target.value})}><option value="">Select relationship</option>{["Spouse","Father","Mother","Brother","Sister","Son","Daughter","Other"].map(x=><option key={x}>{x}</option>)}</select></Field>
+              <Field label="Blood Group"><select value={profileDraft.blood_group||""} disabled={busy||!(canManage||profile.role==="staff")} onChange={e=>setProfileDraft({...profileDraft,blood_group:e.target.value})}><option value="">Select blood group</option>{["A+","A-","B+","B-","AB+","AB-","O+","O-","Unknown"].map(x=><option key={x}>{x}</option>)}</select></Field>
+              <Field label="Date of Birth"><input type="date" value={profileDraft.date_of_birth||""} disabled={busy||!(canManage||profile.role==="staff")} onChange={e=>setProfileDraft({...profileDraft,date_of_birth:e.target.value})}/></Field>
+              <div className="profile-form-spacer"/>
+              <Field label="Present Address"><textarea rows={2} maxLength={500} value={profileDraft.present_address||""} disabled={busy||!(canManage||profile.role==="staff")} onChange={e=>setProfileDraft({...profileDraft,present_address:e.target.value})}/></Field>
+              <Field label="Permanent Address"><textarea rows={2} maxLength={500} value={profileDraft.permanent_address||""} disabled={busy||!(canManage||profile.role==="staff")} onChange={e=>setProfileDraft({...profileDraft,permanent_address:e.target.value})}/></Field>
+              {(canManage||profile.role==="staff")&&<div className="profile-save-row"><span>Only you and authorized administrators can access this information.</span><button className="primary" disabled={busy}><Save size={15}/> {busy?"Saving…":"Save Profile"}</button></div>}
+            </form>
+          </>}
+        </div>
+      </section>}
       {tab==="access"&&canManage&&<><div className="panel"><h3>Employee Login Accounts</h3><p className="muted">Create login accounts for all active employees. Each employee signs in with their Control Number and temporary password 12345678. On first login, Snote requires a new password before showing any attendance information.</p><div className="actions"><button className="primary" disabled={busy} onClick={()=>void provisionEmployeeAccounts()}>{busy?"Please wait…":"Create Employee Login Accounts"}</button></div><p className="muted">Forgotten passwords can be reset here. A reset signs the employee out and requires a new password at the next login.</p></div><div className="employee-list">{sortEmployees(employees).map(emp=>{const account=users.find(u=>u.employee_id===emp.id);return <div className="employee-row" key={emp.id}><div><b>{emp.employee_code} · {emp.full_name}</b><small>{account?`Login active · ${account.password_change_required?"Password setup required":"Password set"}`:"Login not created"}</small></div><div className="actions">{account&&<button disabled={busy} onClick={()=>void resetEmployeePassword(emp.employee_code)}>Reset Password</button>}</div></div>;})}</div></>}
       {tab==="backups"&&canManage&&<><div className="panel"><h3>Database Backup</h3><p className="muted">Create a complete JSON backup of employees, attendance, leave, overtime, notes, and calendar records. Files are stored in private storage.</p><div className="actions"><button className="primary" disabled={busy} onClick={()=>void makeBackup()}><HardDrive/> Create Backup</button><label className="upload-btn"><Upload/> Restore Backup<input type="file" accept=".json,application/json" hidden onChange={e=>{const f=e.target.files?.[0];if(f)void restoreBackup(f);e.currentTarget.value="";}}/></label></div></div><div className="employee-list">{backups.map(b=><div className="employee-row" key={b.id}><div><b>{b.file_name}</b><small>{new Date(b.created_at).toLocaleString("en-US")} · {(b.file_size/1024).toFixed(1)} KB</small></div><div className="actions"><button onClick={()=>void downloadBackup(b.storage_path,b.file_name)}><FileDown/> Download</button><button onClick={()=>void deleteBackup(b.id,b.storage_path)}><X/> Delete</button></div></div>)}{!backups.length&&<p className="muted pad">No backups available.</p>}</div></>}
       {showPasswordChange&&<div className="modal-backdrop" onClick={()=>setShowPasswordChange(false)}><section className="modal" role="dialog" aria-modal="true" aria-label="Change password" onClick={e=>e.stopPropagation()}><div className="modal-head"><h2>Change Password</h2><button type="button" onClick={()=>setShowPasswordChange(false)}><X/></button></div><div className="form-grid"><Field label="New Password"><input type="password" minLength={8} autoComplete="new-password" value={newAccountPassword} onChange={e=>setNewAccountPassword(e.target.value)}/></Field><Field label="Confirm New Password"><input type="password" minLength={8} autoComplete="new-password" value={confirmAccountPassword} onChange={e=>setConfirmAccountPassword(e.target.value)}/></Field></div><div className="modal-actions"><button type="button" onClick={()=>setShowPasswordChange(false)}>Cancel</button><button type="button" className="primary" disabled={busy} onClick={()=>void changeOwnPassword()}>Save Password</button></div></section></div>}
