@@ -1730,7 +1730,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 /* Snote branded startup animation and employee leave history */
 .auth-check-surface{min-height:100svh;display:grid;place-items:center;padding:24px;background:radial-gradient(ellipse at 50% 35%,#e5f2ea 0%,#f5f8f5 58%,#edf3ef 100%)}
 .startup-card{width:min(360px,100%);display:flex;flex-direction:column;align-items:center;text-align:center;padding:34px 28px 30px;background:rgba(255,255,255,.88);border:1px solid #dce9e0;border-radius:24px;box-shadow:0 22px 70px #163c2b12;animation:startup-card-in .65s cubic-bezier(.2,.8,.2,1) both}
-.startup-logo{width:104px;height:104px;object-fit:contain;animation:startup-logo-float 2.8s ease-in-out infinite;filter:drop-shadow(0 8px 12px #176b5020)}
+.startup-logo{width:210px;height:82px;object-fit:contain;animation:startup-logo-float 2.8s ease-in-out infinite;filter:drop-shadow(0 8px 12px #176b5020)}
 .startup-card h1{font-size:25px;letter-spacing:-.7px;color:#173f33;margin:16px 0 4px}
 .startup-card p{font-size:14px;color:#496257;margin:0 0 18px}
 .startup-card small{font-size:11px;color:#87968d;line-height:1.6;margin-top:12px}
@@ -1749,5 +1749,5 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .my-leave-row>div{min-width:0}
 .my-leave-row small{line-height:1.6;overflow-wrap:anywhere}
 .my-leave-applications{margin-top:16px}
-@media(max-width:600px){.startup-card{padding:28px 22px}.startup-logo{width:92px;height:92px}.my-leave-heading{align-items:stretch;flex-direction:column}.my-leave-filters{width:100%;min-width:0}.my-leave-filters .field{min-width:0}.my-leave-row{align-items:flex-start}.my-leave-row>.leave-status{flex:none}}
+@media(max-width:600px){.startup-card{padding:28px 22px}.startup-logo{width:190px;height:74px}.my-leave-heading{align-items:stretch;flex-direction:column}.my-leave-filters{width:100%;min-width:0}.my-leave-filters .field{min-width:0}.my-leave-row{align-items:flex-start}.my-leave-row>.leave-status{flex:none}}
 @media(prefers-reduced-motion:reduce){.startup-card,.startup-logo,.startup-progress span{animation:none!important}}
