@@ -1108,3 +1108,57 @@ button.note-open{
 .leave-proof-mark.missing,.leave-proof-mark.rejected{color:#b4232f;background:#ffe6e8;border-color:#e8a2a8}
 .calendar-expanded .days .leave-proof-mark,.employee-year .days .leave-proof-mark{position:absolute;top:0;right:0;width:9px;height:9px;min-width:9px;font-size:6px;margin:0;border-width:1px}
 .calendar-expanded .days>span,.employee-year .days>span{position:relative}
+
+
+/* Separate attendance leave-approval workflow */
+.leave-proof-mark.pending{
+  color:#b4232f!important;
+  background:#ffe6e8!important;
+  border-color:#e8a2a8!important;
+}
+.leave-proof-mark.approved{
+  color:#176b50!important;
+  background:#e1f4e9!important;
+  border-color:#8fc8a7!important;
+}
+.approval-summary{
+  display:flex;
+  flex-wrap:wrap;
+  gap:10px;
+  margin-top:12px;
+}
+.approval-summary span{
+  display:inline-flex;
+  align-items:center;
+  gap:5px;
+  padding:7px 11px;
+  border:1px solid #dce7df;
+  border-radius:9px;
+  background:#f8fbf9;
+  font-size:12px;
+}
+.approval-summary span:first-child b{color:#b4232f}
+.approval-summary span:last-child b{color:#176b50}
+.leave-approval-row{
+  align-items:center;
+  gap:12px;
+}
+.leave-approval-row>div:first-child{min-width:0;flex:1}
+.leave-approval-row .leave-status{
+  display:inline-block;
+  margin-top:5px;
+  font-size:11px;
+  font-weight:700;
+}
+.leave-approval-row .leave-status.pending{color:#b4232f}
+.leave-approval-row .leave-status.approved{color:#176b50}
+.leave-approval-row .approve{
+  background:#e1f4e9!important;
+  color:#176b50!important;
+  border:1px solid #8fc8a7!important;
+}
+@media(max-width:650px){
+  .leave-approval-row{align-items:flex-start}
+  .leave-approval-row .actions{margin-left:auto}
+  .approval-summary span{padding:6px 9px;font-size:11px}
+}
