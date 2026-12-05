@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode, FormEvent, CSSProperties } from "react";
 import { supabase } from "./supabase";
-import { zipSync, strToU8 } from "fflate";
+// The XLSX compressor is loaded only when an export is requested.
 import type { Profile } from "./AuthGate";
 import {
   LogOut, Users, CalendarDays, Download, RefreshCw, Phone, ChevronLeft,
@@ -61,8 +61,12 @@ const sortEmployees = (rows:Employee[]) => [...rows].sort((a,b)=>{
   return (a.employee_code||"").localeCompare(b.employee_code||"");
 });
 function downloadBlob(data:BlobPart,name:string,type="application/octet-stream"){
-  const url=URL.createObjectURL(new Blob([data],{type}));const a=document.createElement("a");
-  a.href=url;a.download=name;a.click();URL.revokeObjectURL(url);
+  const url=URL.createObjectURL(new Blob([data],{type}));
+  const a=document.createElement("a");
+  a.href=url;a.download=name;
+  document.body.appendChild(a);a.click();a.remove();
+  // Give mobile browsers time to begin reading the Blob before revoking its URL.
+  window.setTimeout(()=>URL.revokeObjectURL(url),1500);
 }
 function csvDownload(rows:unknown[][],name:string){
   const csv="\ufeff"+rows.map(r=>r.map(v=>'"'+String(v??"").replaceAll('"','""')+'"').join(",")).join("\r\n");
@@ -293,7 +297,7 @@ export default function App({profile}:{profile:Profile}){
     let tasks;try{tasks=await Promise.all([
       supabase.from("employees").select("id,employee_code,full_name,department,designation,email,phone,joining_date,emergency_contact,is_active").order("employee_code"),
       fetchPaged<Attendance>("attendance","id,employee_id,attendance_date,status,note","attendance_date"),
-      supabase.from("attendance_daily_notes").select("id,employee_id,note_date,note").gte("note_date",yearFirst).lte("note_date",yearLast),
+      fetchPaged<DailyNote>("attendance_daily_notes","id,employee_id,note_date,note","note_date"),
       fetchPaged<OvertimeEntry>("overtime_entries","id,employee_id,overtime_date,hours","overtime_date"),
       supabase.from("leave_requests").select("id,employee_id,leave_type,start_date,end_date,reason,status,created_at").order("created_at",{ascending:false}),
       fetchPaged<AttendanceLeaveApproval>("attendance_leave_approvals","id,attendance_id,employee_id,attendance_date,attendance_status,approval_status,created_at,reviewed_at,reviewed_by","attendance_date"),
@@ -306,7 +310,7 @@ export default function App({profile}:{profile:Profile}){
     if(empRes.error){message("Employee: "+empRes.error.message,true);refreshOk=false;}else{const sorted=sortEmployees((empRes.data||[]) as Employee[]);setEmployees(sorted);if(!selectedEmployee&&sorted[0])setSelectedEmployee(profile.employee_id||sorted[0].id);}
     if(attRes.error){message("Attendance: "+attRes.error.message,true);refreshOk=false;}else setAttendance(attRes.rows);
     if(noteRes.error){message("Daily Notes: "+noteRes.error.message,true);refreshOk=false;}else{
-      const rows=[...((noteRes.data||[]) as DailyNote[])];
+      const rows=[...noteRes.rows];
       if(PREVIEW_MODE){
         try{
           const local=JSON.parse(localStorage.getItem(previewNoteCacheKey(profile.user_id,profile.organization_id))||"{}") as Record<string,string|null>;
@@ -326,7 +330,7 @@ export default function App({profile}:{profile:Profile}){
     if(eventRes.error){message("Calendar: "+eventRes.error.message,true);refreshOk=false;}else setEvents((eventRes.data||[]) as Event[]);
     if(canManage){if(userRes.error||backupRes.error)refreshOk=false;if(!userRes.error)setUsers((userRes.data||[]) as UserProfile[]);if(!backupRes.error)setBackups((backupRes.data||[]) as BackupRow[]);}
     if(refreshOk){
-      const snapshot:AppDataCache={version:1,savedAt:Date.now(),employees:sortEmployees((empRes.data||[]) as Employee[]),attendance:attRes.rows,dailyNotes:(noteRes.data||[]) as DailyNote[],overtimeEntries:otRes.rows,leaves:(leaveRes.data||[]) as Leave[],attendanceLeaveApprovals:approvalRes.rows,events:(eventRes.data||[]) as Event[],users:canManage?((userRes.data||[]) as UserProfile[]):(cached?.users||[]),backups:canManage?((backupRes.data||[]) as BackupRow[]):(cached?.backups||[])};
+      const snapshot:AppDataCache={version:1,savedAt:Date.now(),employees:sortEmployees((empRes.data||[]) as Employee[]),attendance:attRes.rows,dailyNotes:noteRes.rows,overtimeEntries:otRes.rows,leaves:(leaveRes.data||[]) as Leave[],attendanceLeaveApprovals:approvalRes.rows,events:(eventRes.data||[]) as Event[],users:canManage?((userRes.data||[]) as UserProfile[]):(cached?.users||[]),backups:canManage?((backupRes.data||[]) as BackupRow[]):(cached?.backups||[])};
       try{localStorage.setItem(appCacheKey(profile.user_id,profile.organization_id,year),JSON.stringify(snapshot));}catch{message("Data refreshed, but device storage is full. Clear browser cache to enable offline cache.",true);}
     }
     setBusy(false);
@@ -591,7 +595,7 @@ export default function App({profile}:{profile:Profile}){
       const otherLeave=formatLeaveUnits(otherLeaveHours(records));
       const absent=records.reduce((sum,x)=>sum+absentDayValue(x.status),0);
       const duty=records.reduce((sum,x)=>sum+(DUTY_HOURS[x.status]??0),0);
-      const ot=overtimeEntries.filter(x=>x.employee_id===emp.id&&x.overtime_date>=first&&x.overtime_date<=last).reduce((sum,x)=>sum+Number(x.hours||0),0);
+      const ot=days.reduce((sum,d)=>sum+Number(overtimeLookup.get(emp.id+"|"+dateKey(new Date(year,month.getMonth(),d)))?.hours||0),0);
       const cells=records.map(x=>'<td class="mark" style="'+statusStyle(x.status,x.date)+'">'+esc(x.status)+'</td>').join("");
       return '<tr><td class="code">'+esc(emp.employee_code)+'</td><td class="employee">'+esc(emp.full_name)+'</td><td class="dept">'+esc(emp.department||"")+'</td>'+cells+
         '<td class="total">'+formatDays(present)+'</td><td class="total">'+casual+'</td><td class="total">'+official+'</td><td class="total">'+sick+'</td><td class="total">'+otherLeave+'</td><td class="total">'+formatDays(absent)+'</td><td class="total">'+duty+'</td><td class="total">'+ot+'</td></tr>';
@@ -605,7 +609,8 @@ export default function App({profile}:{profile:Profile}){
       '</style></head><body><h1>EMPLOYEE ATTENDANCE REGISTER</h1><h2>'+MONTHS[month.getMonth()].toUpperCase()+' '+year+'</h2><div class="meta">Monthly Attendance &amp; Duty Record · Snote</div><div class="summary"><span>Total Employees: <b>'+roster.length+'</b></span><span>Present Entries: <b>'+grandPresent+'</b></span><span>Total Duty Hours: <b>'+grandDuty+'</b></span><span>Total OT Hours: <b>'+grandOT+'</b></span></div><div class="sheet"><table class="register"><thead><tr><th rowspan="2">Control<br>No.</th><th rowspan="2">Employee Name</th><th rowspan="2">Dept.</th>'+days.map(d=>'<th class="day"><span>'+weekday(dateKey(new Date(year,month.getMonth(),d)))+'</span></th>').join("")+'<th rowspan="2">Present</th><th rowspan="2">C/L</th><th rowspan="2">O/L</th><th rowspan="2">S/L</th><th rowspan="2">Other Leave</th><th rowspan="2">Absent</th><th rowspan="2">Duty<br>Hrs</th><th rowspan="2">OT<br>Hrs</th></tr><tr>'+days.map(d=>'<th class="day"><b>'+d+'</b></th>').join("")+'</tr></thead><tbody>'+body+'</tbody><tfoot><tr><td colspan="3">Daily Present</td>'+dailyPresent+'<td colspan="8">Month Summary</td></tr></tfoot></table></div><div class="legend"><b>Status Legend:</b> P = Present · P1/P2 = Short Leave · A = Absent · C/L = Casual Leave · C/L2 = Half-day Casual Leave · O/L = Official Leave · O/L2 = Half-day Official Leave · S/L = Sick Leave · H = Holiday · W/O = Weekly Off · L/L = Compensatory Off · H/L = Half-day Leave · L/O = Lay Off</div><div class="footnote">Blank cells indicate no attendance entry. Duty hours are calculated from saved attendance statuses. OT hours are shown separately.</div></body></html>';
   }
   function exportMonthHtml(){downloadBlob(monthlyRegisterHtml(),"Attendance-"+first.slice(0,7)+".html","text/html;charset=utf-8");message("Monthly HTML register downloaded.");}
-  function exportMonthExcel(){
+  async function exportMonthExcel(){
+    const {zipSync,strToU8}=await import("fflate");
     const roster=sortEmployees(employees.filter(e=>e.is_active&&(!profile.employee_id||canSeeAll||e.id===profile.employee_id)));
     const headers=["Control No","Employee Name","Department",...days.map(d=>{const date=dateKey(new Date(year,month.getMonth(),d));return weekday(date)+" "+d;}),"Present","C/L","O/L","S/L","Other Leave","Absent","Duty Hours","OT Hours"];
     const rows:unknown[][]=[["EMPLOYEE ATTENDANCE REGISTER"],[MONTHS[month.getMonth()]+" "+year],headers];
@@ -687,20 +692,33 @@ export default function App({profile}:{profile:Profile}){
     setBusy(false);
   }
   async function reviewLeave(id:string,status:string){
-    if(!canManage)return;setBusy(true);
+    if(!canManage)return;
+    const item=leaves.find(l=>l.id===id);
+    if(status==="approved"&&!item){message("Leave request not found. Refresh and try again.",true);return;}
+    setBusy(true);
     const {error}=await supabase.from("leave_requests").update({status,reviewed_by:profile.user_id}).eq("id",id);
-    if(error)message(error.message,true);else{
-      if(status==="approved"){
-        const item=leaves.find(l=>l.id===id);
-        if(item){
-          const rows:any[]=[];const cursor=new Date(item.start_date+"T00:00:00");const end=new Date(item.end_date+"T00:00:00");
-          while(cursor<=end){rows.push({organization_id:profile.organization_id,employee_id:item.employee_id,attendance_date:dateKey(cursor),status:item.leave_type,entered_by:profile.user_id,note:"Approved leave"});cursor.setDate(cursor.getDate()+1);}
-          if(rows.length){const applied=await supabase.from("attendance").upsert(rows,{onConflict:"employee_id,attendance_date"});if(applied.error)message(" Approved,  to attendance Leave : "+applied.error.message,true);}
+    if(error){message(error.message,true);setBusy(false);return;}
+    if(status==="approved"&&item){
+      const rows:any[]=[];
+      const cursor=new Date(item.start_date+"T00:00:00");
+      const end=new Date(item.end_date+"T00:00:00");
+      while(cursor<=end){
+        rows.push({organization_id:profile.organization_id,employee_id:item.employee_id,attendance_date:dateKey(cursor),status:item.leave_type,entered_by:profile.user_id,note:"Approved leave"});
+        cursor.setDate(cursor.getDate()+1);
+      }
+      if(rows.length){
+        const applied=await supabase.from("attendance").upsert(rows,{onConflict:"employee_id,attendance_date"});
+        if(applied.error){
+          const rollback=await supabase.from("leave_requests").update({status:"pending",reviewed_by:null}).eq("id",id);
+          message(rollback.error
+            ?"Attendance could not be updated and the request could not be returned to Pending. Please reconcile this request manually: "+applied.error.message
+            :"Attendance could not be updated, so the leave request was returned to Pending: "+applied.error.message,true);
+          await load();setBusy(false);return;
         }
       }
-      message(status==="approved"?"Leave  Approved":"Leave  Rejected");await load();
     }
-    setBusy(false);
+    message(status==="approved"?"Leave Approved":"Leave Rejected");
+    await load();setBusy(false);
   }
   async function saveEvent(e:React.FormEvent){
     e.preventDefault();if(!canManage)return;setBusy(true);
