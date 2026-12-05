@@ -1717,3 +1717,5 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .login-card label{display:flex;flex-direction:column;gap:6px;text-align:left;margin:14px 0;font-size:13px;font-weight:700;color:#34483c}
 .login-card label input{width:100%;box-sizing:border-box;min-height:44px;padding:10px 12px;border:1px solid #d5e2dc;border-radius:9px;font:inherit;font-weight:500}
 .login-card .muted{color:#71847a}
+
+.employee-month-leave-summary{display:inline-flex;align-items:center;gap:7px;flex-wrap:wrap;margin:0 4px;font-size:10px;color:#64766c}.employee-month-leave-summary small{display:inline-flex;align-items:center;gap:3px;padding:4px 6px;border:1px solid #e3ebe5;border-radius:7px;background:#f8fbf9;white-space:nowrap}.employee-month-leave-summary strong{color:#176b50;font-size:10px}@media(max-width:560px){.month-nav .employee-month-leave-summary{gap:4px}.month-nav .employee-month-leave-summary small{font-size:9px;padding:3px 4px}}
