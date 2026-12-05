@@ -81,14 +81,18 @@ const NOTE_REASON_GROUPS = [
   {label:"অনুষ্ঠান",options:["Own Marriage Ceremony","Relative's Wedding Ceremony","Family Invitation","Religious Ceremony","Social Event","Other Ceremony"]},
   {label:"Others",options:["Late Arrival","Urgent Household Work","Childcare","Other Specific Reason"]}
 ] as const;
-const NOTE_REASON_GROUP_LABELS = NOTE_REASON_GROUPS.map(group=>group.label);
+const NOTE_REASON_GROUP_LABELS:string[] = NOTE_REASON_GROUPS.map(group=>group.label);
 const NOTE_REASON_SUB_OPTIONS:Record<string,readonly string[]> = Object.fromEntries(NOTE_REASON_GROUPS.map(group=>[group.label,group.options]));
 function parseReasonSelection(value:string){
   const separator=" — ";
   const index=value.indexOf(separator);
   if(index>=0){
-    const group=value.slice(0,index),sub=value.slice(index+separator.length);
-    if(NOTE_REASON_GROUP_LABELS.includes(group))return {group,sub,other:""};
+    const group=value.slice(0,index);
+    const rawSub=value.slice(index+separator.length);
+    const customIndex=rawSub.indexOf(": ");
+    const sub=customIndex>=0?rawSub.slice(0,customIndex):rawSub;
+    const other=customIndex>=0?rawSub.slice(customIndex+2):"";
+    if(NOTE_REASON_GROUP_LABELS.includes(group))return {group,sub,other};
   }
   const legacy:Record<string,{group:string;sub:string;other:string}> = {
     "Personal Reason":{group:"Others",sub:"Other Specific Reason",other:"Personal Reason"},
@@ -429,6 +433,7 @@ export default function App({profile}:{profile:Profile}){
     if(!canManage)return;
     const key=employeeId+"|"+date;
     const employee=employeeMap.get(employeeId);
+    if(noteReason&&!noteSubReason){message("Select a Sub Reason.",true);return;}
     const selectedSubReason=noteSubReason.trim();
     const reasonText=noteReason?(noteReason+" — "+selectedSubReason+(selectedSubReason.startsWith("Other")&&noteReasonOther.trim()?": "+noteReasonOther.trim():"")):"";
     const meta:DailyNoteMeta={noteText:(draftDailyNotes[key]||"").trim(),reason:reasonText,adjustmentEnabled,leaveDate:adjustmentLeaveDate,dutyDate:adjustmentDutyDate,duration:adjustmentDuration};
