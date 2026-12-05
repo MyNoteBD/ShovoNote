@@ -1751,3 +1751,24 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .my-leave-applications{margin-top:16px}
 @media(max-width:600px){.startup-card{padding:28px 22px}.startup-logo{width:190px;height:74px}.my-leave-heading{align-items:stretch;flex-direction:column}.my-leave-filters{width:100%;min-width:0}.my-leave-filters .field{min-width:0}.my-leave-row{align-items:flex-start}.my-leave-row>.leave-status{flex:none}}
 @media(prefers-reduced-motion:reduce){.startup-card,.startup-logo,.startup-progress span{animation:none!important}}
+
+
+/* Header actions: keep Refresh, Print, Change Password and Sign Out in one tidy row. */
+.topbar{flex-wrap:nowrap;gap:14px}
+.topbar .header-actions{display:flex;flex:0 0 auto;align-items:center;justify-content:flex-end;flex-wrap:nowrap;gap:7px;white-space:nowrap}
+.topbar .header-actions button{min-height:36px;padding:7px 10px;justify-content:center;white-space:nowrap;font-size:12px}
+.topbar .header-actions .icon-btn{gap:6px}
+.topbar .header-actions button svg{width:15px;height:15px;flex:none}
+.topbar .brand{min-width:0;flex:1 1 auto}
+.topbar .brand-caption p{white-space:normal}
+@media(max-width:650px){
+  .topbar{flex-wrap:wrap;gap:8px}
+  .topbar .brand{width:100%;flex:1 1 100%}
+  .topbar .header-actions{width:100%;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+  .topbar .header-actions button{width:100%;min-width:0;min-height:38px;padding:6px 3px;font-size:10px;gap:4px}
+  .topbar .header-actions button svg{width:13px;height:13px}
+}
+@media(max-width:360px){
+  .topbar .header-actions{gap:4px}
+  .topbar .header-actions button{font-size:9px;padding:5px 2px}
+}
