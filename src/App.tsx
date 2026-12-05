@@ -39,6 +39,9 @@ const WEEKDAYS = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
 const weekday = (date:string) => WEEKDAYS[new Date(date+"T00:00:00").getDay()];
 const dateKey = (d:Date) => d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
 const today = () => dateKey(new Date());
+const PREVIEW_MODE = import.meta.env.VITE_PREVIEW_MODE === "true";
+function previewNoteCacheKey(userId:string,organizationId:string){return "shovonote:preview-notes:v1:"+organizationId+":"+userId;}
+
 const statusCodeLabel=(s:string)=>s==="O/L2"?"1/2 O/L":s==="C/L2"?"1/2 C/L":s;
 const sortEmployees = (rows:Employee[]) => [...rows].sort((a,b)=>{
   const x=Number(a.employee_code),y=Number(b.employee_code);
@@ -239,7 +242,21 @@ export default function App({profile}:{profile:Profile}){
     let refreshOk=true;
     if(empRes.error){message("Employee: "+empRes.error.message,true);refreshOk=false;}else{const sorted=sortEmployees((empRes.data||[]) as Employee[]);setEmployees(sorted);if(!selectedEmployee&&sorted[0])setSelectedEmployee(profile.employee_id||sorted[0].id);}
     if(attRes.error){message("Attendance: "+attRes.error.message,true);refreshOk=false;}else setAttendance(attRes.rows);
-    if(noteRes.error){message("Daily Notes: "+noteRes.error.message,true);refreshOk=false;}else{const rows=(noteRes.data||[]) as DailyNote[];setDailyNotes(rows);setDraftDailyNotes(Object.fromEntries(rows.map(n=>[n.employee_id+"|"+n.note_date,n.note||""])));}
+    if(noteRes.error){message("Daily Notes: "+noteRes.error.message,true);refreshOk=false;}else{
+      const rows=[...((noteRes.data||[]) as DailyNote[])];
+      if(PREVIEW_MODE){
+        try{
+          const local=JSON.parse(localStorage.getItem(previewNoteCacheKey(profile.user_id,profile.organization_id))||"{}") as Record<string,string|null>;
+          for(const [key,note] of Object.entries(local)){
+            const [employee_id,note_date]=key.split("|");
+            const index=rows.findIndex(n=>n.employee_id===employee_id&&n.note_date===note_date);
+            if(note===null){if(index>=0)rows.splice(index,1);}
+            else{const row:DailyNote={id:index>=0?rows[index].id:"preview-"+key,employee_id,note_date,note};if(index>=0)rows[index]=row;else rows.push(row);}
+          }
+        }catch{/* ignore malformed preview-only local note data */}
+      }
+      setDailyNotes(rows);setDraftDailyNotes(Object.fromEntries(rows.map(n=>[n.employee_id+"|"+n.note_date,n.note||""])));
+    }
     if(otRes.error){message("OT Data: "+otRes.error.message,true);refreshOk=false;}else setOvertimeEntries(otRes.rows);
     if(leaveRes.error){message("Leave Data: "+leaveRes.error.message,true);refreshOk=false;}else setLeaves((leaveRes.data||[]) as Leave[]);
     if(approvalRes.error){message("Leave Approval: "+approvalRes.error.message,true);refreshOk=false;}else setAttendanceLeaveApprovals(approvalRes.rows);
@@ -384,6 +401,21 @@ export default function App({profile}:{profile:Profile}){
     const note=hasContent?serializeDailyNote(meta,employee?.full_name||noteEditor?.employee||"",employee?.employee_code||""):"";
     const existing=dailyNotes.find(n=>n.employee_id===employeeId&&n.note_date===date);
     if(existing?.note===note){setNoteEditor(null);return;}
+    if(PREVIEW_MODE){
+      try{
+        const storageKey=previewNoteCacheKey(profile.user_id,profile.organization_id);
+        const local=JSON.parse(localStorage.getItem(storageKey)||"{}") as Record<string,string|null>;
+        local[key]=note||null;
+        localStorage.setItem(storageKey,JSON.stringify(local));
+        setDailyNotes(prev=>{
+          const next=prev.filter(n=>!(n.employee_id===employeeId&&n.note_date===date));
+          return note?[...next,{id:"preview-"+key,employee_id:employeeId,note_date:date,note}]:next;
+        });
+        message("Preview note saved locally. Production database was not changed.");
+        setNoteEditor(null);
+      }catch(err){message(err instanceof Error?err.message:"Could not save preview note locally.",true);}
+      return;
+    }
     setBusy(true);
     const result=note
       ? await supabase.from("attendance_daily_notes").upsert({organization_id:profile.organization_id,employee_id:employeeId,note_date:date,note,updated_by:profile.user_id,updated_at:new Date().toISOString()},{onConflict:"organization_id,employee_id,note_date"})
