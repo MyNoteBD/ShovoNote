@@ -1604,3 +1604,108 @@ button.note-open{
   font-weight:600!important;
   line-height:1.05!important;
 }
+
+
+/* Snote friendly color system: clearer hierarchy, gentle accents and accessible focus states. */
+:root{
+  --snote-ink:#203b32;
+  --snote-muted:#71847a;
+  --snote-line:#dfe9e3;
+  --snote-green:#167653;
+  --snote-green-soft:#e8f5ed;
+  --snote-blue:#3569a8;
+  --snote-blue-soft:#edf4ff;
+  --snote-violet:#7355a6;
+  --snote-violet-soft:#f2edfb;
+  --snote-amber:#a66b16;
+  --snote-amber-soft:#fff5df;
+  --snote-rose:#b94e58;
+  --snote-rose-soft:#fff0f0;
+  --snote-teal:#187f83;
+  --snote-teal-soft:#e8f7f6;
+}
+button,.upload-btn,.date-step-button{transition:background-color .16s ease,border-color .16s ease,color .16s ease,box-shadow .16s ease,transform .16s ease}
+button:not(:disabled):hover,.upload-btn:hover{box-shadow:0 3px 10px #1b49300f;border-color:#b9d1c2}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{
+  outline:3px solid #7bb7df!important;outline-offset:2px;
+}
+.primary,.save-cell{background:var(--snote-green)!important;border-color:var(--snote-green)!important}
+.primary:hover,.save-cell:not(:disabled):hover{background:#105c40!important}
+.top-navigation{background:linear-gradient(110deg,#eaf3ed,#eef3fb 58%,#f4effb);border-color:#dce7e7}
+.top-navigation button{color:#526b63}
+.top-navigation button.active{background:linear-gradient(135deg,#176b50,#23866b);color:#fff}
+.top-navigation button:not(.active):hover{background:#fff;color:#245b49}
+.topbar{border-color:#dce9e1;box-shadow:0 8px 26px #244c3810}
+.topbar .brand-caption p{color:#687e91}
+.stats div{position:relative;overflow:hidden;border-color:#e1e9e5}
+.stats div:nth-child(4n+1){background:linear-gradient(145deg,#fff 72%,#e8f5ed);border-top:3px solid #35a477}
+.stats div:nth-child(4n+2){background:linear-gradient(145deg,#fff 72%,#edf4ff);border-top:3px solid #6596d2}
+.stats div:nth-child(4n+3){background:linear-gradient(145deg,#fff 72%,#fff5df);border-top:3px solid #e0ad4e}
+.stats div:nth-child(4n){background:linear-gradient(145deg,#fff 72%,#f2edfb);border-top:3px solid #9a80c8}
+.stats strong{color:var(--snote-ink)}
+.stats span{color:#657a70}
+.toolbar,.calendar-year-picker{border-color:#dce8e2;background:linear-gradient(110deg,#fff,#f8fbff)}
+.toolbar .field>span,.calendar-year-picker label{color:#526b7c;font-weight:700}
+.field input,.field select,.note-reason-input,.note-adjustment-grid input,.note-adjustment-grid select{
+  border-color:#d5e2dc;background:#fff;
+}
+.field input:focus,.field select:focus,.search:focus-within,.note-reason-input:focus,.note-adjustment-grid input:focus,.note-adjustment-grid select:focus{
+  border-color:#76a9cf;box-shadow:0 0 0 3px #e7f2fb;outline:none;
+}
+.panel,.employee-list,.employee-year{border-color:#e0e9e4;box-shadow:0 4px 15px #244c3808}
+.panel h3,.employee-year h3{color:#285b4b}
+.search{border-color:#dce8e2;background:#fff}
+.search:focus-within{border-color:#8db5d7}
+.employee-row:nth-child(odd){background:#fbfdfc}
+.employee-row:hover{background:#f0f7f3}
+.employee-row small{color:#71859a}
+.call{color:#247e65;background:#eff8f2;border-color:#cce5d6}
+.call:hover{background:#e2f3e8}
+.calendar-employee-toggle{transition:background .15s ease}
+.calendar-employee-toggle:hover{background:#f0f6ff}
+.calendar-employee-toggle b{background:#eaf2ff;color:#3569a8}
+.calendar-employee-toggle.expanded{background:#edf7f1}
+.calendar-expanded{background:#f8fbff}
+.mini-month{border-color:#e0e8ef;background:#fff}
+.mini-month>b{color:#38628d}
+.days span{color:#63766c}
+.days span:nth-child(7n+6){color:#b65d63}
+.days span.friday-cell{background:#fff0f0;color:#b94e58}
+.status-read,.status{font-weight:750}
+.st-P,.day-P,.st-P1,.day-P1,.st-P2,.day-P2{background:#e3f5e9!important;color:#176b50!important}
+.st-A,.day-A{background:#ffe9e9!important;color:#a83d48!important}
+.st-C-L,.day-C-L,.st-O-L,.day-O-L,.st-S-L,.day-S-L,.st-H-L,.day-H-L,.st-O-L2,.day-O-L2,.st-C-L2,.day-C-L2{
+  background:#fff2d9!important;color:#956016!important;
+}
+.st-H,.day-H{background:#eeedff!important;color:#5c55a7!important}
+.st-W-O,.day-W-O,.st-L-O,.day-L-O{background:#edf1f5!important;color:#596b7b!important}
+.st-OT,.day-OT{background:#e8f1ff!important;color:#3c65a4!important}
+.st-P:disabled,.st-P1:disabled,.st-P2:disabled,.st-A:disabled{opacity:1}
+.leave-status.pending{color:#9a6817;background:#fff5df;border-radius:6px;padding:3px 7px}
+.leave-status.approved{color:#19734f;background:#e8f5ed;border-radius:6px;padding:3px 7px}
+.leave-status.rejected{color:#ad4650;background:#fff0f0;border-radius:6px;padding:3px 7px}
+.approve{background:#edf8f1;border-color:#c7e5d2;color:#19734f}
+.reject{background:#fff1f1;border-color:#f0d0d2;color:#ad4650}
+.notice.success{background:#e8f6ed;border-color:#c8e8d3;color:#176b50}
+.notice.error,.error{background:#fff0f0;border-color:#f0d1d3;color:#a43e49}
+.note-adjustment-box{background:linear-gradient(135deg,#f1f8f3,#f1f6ff);border-color:#d9e8e2}
+.note-adjustment-preview{background:#e9f3ff}
+.note-adjustment-preview b{color:#3569a8}
+.monthly-note-row{background:#fbfdff;border-color:#e0e8ef}
+.ot-summary{background:linear-gradient(110deg,#eff8f3,#edf5ff);border-color:#d9e7e8}
+.ot-summary strong,.ot-employee-total,.ot-hour-value,.ot-calendar-hours{color:#187f83}
+.ot-calendar-hour{background:#e8f7f6}
+.register-zoom-control{background:#eef6ff;border-color:#d9e7f3}
+.register-zoom-control b{color:#3569a8}
+.register-zoom-control input[type="range"]{accent-color:#3569a8}
+.register-table-wrap table thead th{background:#eef4f8!important;color:#466276!important;border-color:#dfe8ee!important}
+.register-table-wrap table thead th.selected-date-head{background:#e5f2ff!important;color:#315f91!important}
+.register-table-wrap table tbody td.selected-date-cell{background:#f0f7ff!important}
+.register-table-wrap table tbody tr:nth-child(even) td:not(.selected-date-cell){background:#fbfcfe}
+.register-table-wrap table tbody tr:hover td{background:#f0f7ff}
+.register-table-wrap table tbody tr td.name-cell{color:#225c49!important}
+.register-table-wrap table tbody tr td:first-child{color:#52708a;font-weight:700}
+.register-table-wrap .save-cell{background:#167653!important}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation-duration:.01ms!important;animation-iteration-count:1!important}
+}
