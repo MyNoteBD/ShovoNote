@@ -11,6 +11,11 @@ export type Profile = {
   password_change_required?: boolean;
 };
 
+function withTimeout<T>(promise:Promise<T>,ms=12000):Promise<T>{
+  let timer:number;
+  return Promise.race([promise,new Promise<T>((_,reject)=>{timer=window.setTimeout(()=>reject(new Error("Secure connection is taking longer than expected. Please retry.")),ms);})]).finally(()=>window.clearTimeout(timer));
+}
+
 export default function AuthGate() {
   const [session,setSession]=useState<any>(null);
   const [profile,setProfile]=useState<Profile|null>(null);
@@ -49,14 +54,16 @@ export default function AuthGate() {
 
   useEffect(()=>{
     let active=true;
-    supabase.auth.getSession().then(({data,error})=>{
+    withTimeout(supabase.auth.getSession(),12000).then(async ({data,error})=>{
       if(error) throw error;
-      if(active) void load(data.session);
+      if(active) await withTimeout(load(data.session),15000);
     }).catch(err=>{
-      if(active){setError(err instanceof Error?err.message:"Unable to connect. Please retry.");setLoading(false);}
+      if(active){setError(err instanceof Error?err.message:"Secure connection unavailable. Please retry.");setLoading(false);}
     });
     const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,s)=>{
-      if(active) void load(s);
+      if(active) void withTimeout(load(s),15000).catch(err=>{
+        if(active){setError(err instanceof Error?err.message:"Secure connection unavailable. Please retry.");setLoading(false);}
+      });
     });
     return ()=>{active=false;subscription.unsubscribe();};
   },[]);
@@ -106,12 +113,17 @@ export default function AuthGate() {
 
   async function retry() {
     setLoading(true);setError("");
-    const {data,error}=await supabase.auth.getSession();
-    if(error){setError(error.message);setLoading(false);return;}
-    await load(data.session);
+    try {
+      const {data,error}=await withTimeout(supabase.auth.getSession(),12000);
+      if(error) throw error;
+      await withTimeout(load(data.session),15000);
+    } catch(err) {
+      setError(err instanceof Error?err.message:"Secure connection unavailable. Please retry.");
+      setLoading(false);
+    }
   }
 
-  if(loading) return <main className="auth-check-surface" role="status" aria-live="polite"><p>Connecting to Snote…</p></main>;
+  if(loading) return <main className="auth-check-surface" role="status" aria-live="polite"><section className="startup-card"><div className="brand-mark">S</div><h1>Snote</h1><p>Preparing your secure workspace</p><div className="spinner" aria-hidden="true"/><small>Checking your sign-in session. This usually takes a few seconds.</small></section></main>;
 
   if(!session) return <main className="login"><section className="login-card">
     <div className="brand-mark">S</div><h1>Snote</h1><p>Employee Attendance System</p>
@@ -123,6 +135,7 @@ export default function AuthGate() {
       </>}
       <label>Password<input type="password" value={password} onChange={e=>setPassword(e.target.value)} required autoComplete="current-password" placeholder="Enter your password"/></label>
       {error&&<div className="error" role="alert">{error}</div>}
+      {error.includes("taking longer")&&<button type="button" className="secondary wide" onClick={()=>void retry()}>Retry Secure Connection</button>}
       <button className="primary wide" disabled={busy}>{busy?"Please wait…":"Sign in"}</button>
     </form>
     {!adminMode&&<p className="muted" style={{marginTop:14,fontSize:12}}>First login temporary password: <b>12345678</b></p>}
