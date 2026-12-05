@@ -94,7 +94,7 @@ export default function AuthGate() {
     try {
       const {error:updateError}=await supabase.auth.updateUser({password:newPassword});
       if(updateError) throw updateError;
-      const {error:flagError}=await supabase.functions.invoke("employee-auth",{body:{action:"complete-password-change"}});
+      const {error:flagError}=await supabase.functions.invoke("employee-auth",{body:{action:"complete-password-change",newPassword}});
       if(flagError) throw new Error(flagError.message||"Password changed, but account activation could not be completed. Please retry.");
       setProfile(prev=>prev?{...prev,password_change_required:false}:prev);
       setNewPassword("");setConfirmPassword("");
