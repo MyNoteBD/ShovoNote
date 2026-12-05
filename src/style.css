@@ -1541,3 +1541,43 @@ button.note-open{
 .entry-date-control input[type="date"]{min-width:0;flex:1;}
 .date-step-button{display:inline-flex;align-items:center;justify-content:center;flex:0 0 30px;width:30px;height:36px;padding:0;border:1px solid var(--border,#d7dce2);border-radius:8px;background:var(--surface,#fff);color:inherit;cursor:pointer;}
 .date-step-button:hover{background:var(--surface-muted,#f1f4f7);}
+
+
+/* Monthly Entry toolbar: align date, bulk status, action and export controls on one baseline. */
+.entry-toolbar-actions{
+  display:flex!important;
+  align-items:flex-end!important;
+  flex-wrap:wrap;
+  gap:10px!important;
+}
+.entry-toolbar-actions>.field{
+  align-self:flex-end!important;
+  justify-content:flex-end!important;
+  gap:5px!important;
+}
+.entry-toolbar-actions>.field:nth-of-type(2)::after{
+  content:"";
+  display:block;
+  height:13px;
+  flex:0 0 13px;
+}
+.entry-toolbar-actions>.field input,
+.entry-toolbar-actions>.field select,
+.entry-toolbar-actions>.bulk-action,
+.entry-toolbar-actions>button:not(.date-step-button){
+  height:40px!important;
+  min-height:40px!important;
+  box-sizing:border-box!important;
+}
+.entry-toolbar-actions .entry-date-control{height:40px;align-items:center}
+.entry-toolbar-actions .date-step-button{height:40px!important;min-height:40px!important}
+.entry-toolbar-actions>.bulk-action{display:inline-flex;align-items:center;justify-content:center}
+@media(max-width:650px){
+  .entry-toolbar-actions{align-items:end!important;row-gap:9px!important}
+  .entry-toolbar-actions>.field input,
+  .entry-toolbar-actions>.field select{height:46px!important;min-height:46px!important}
+  .entry-toolbar-actions .entry-date-control{height:46px}
+  .entry-toolbar-actions .date-step-button{height:46px!important}
+  .entry-toolbar-actions>.bulk-action,
+  .entry-toolbar-actions>button:not(.date-step-button){height:46px!important;min-height:46px!important}
+}
