@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode, FormEvent, CSSProperties } from "react";
 import { supabase } from "./supabase";
-import * as XLSX from "xlsx";
+import ExcelJS from "exceljs";
 import type { Profile } from "./AuthGate";
 import {
   LogOut, Users, CalendarDays, Download, RefreshCw, Phone, ChevronLeft,
@@ -567,21 +567,34 @@ export default function App({profile}:{profile:Profile}){
       '</style></head><body><h1>EMPLOYEE ATTENDANCE REGISTER</h1><h2>'+MONTHS[month.getMonth()].toUpperCase()+' '+year+'</h2><div class="meta">Monthly Attendance &amp; Duty Record · Snote</div><div class="summary"><span>Total Employees: <b>'+roster.length+'</b></span><span>Present Entries: <b>'+grandPresent+'</b></span><span>Total Duty Hours: <b>'+grandDuty+'</b></span><span>Total OT Hours: <b>'+grandOT+'</b></span></div><div class="sheet"><table class="register"><thead><tr><th rowspan="2">Control<br>No.</th><th rowspan="2">Employee Name</th><th rowspan="2">Dept.</th>'+days.map(d=>'<th class="day"><span>'+weekday(dateKey(new Date(year,month.getMonth(),d)))+'</span></th>').join("")+'<th rowspan="2">Present</th><th rowspan="2">C/L</th><th rowspan="2">O/L</th><th rowspan="2">S/L</th><th rowspan="2">Absent</th><th rowspan="2">Duty<br>Hrs</th><th rowspan="2">OT<br>Hrs</th></tr><tr>'+days.map(d=>'<th class="day"><b>'+d+'</b></th>').join("")+'</tr></thead><tbody>'+body+'</tbody><tfoot><tr><td colspan="3">Daily Present</td>'+dailyPresent+'<td colspan="7">Month Summary</td></tr></tfoot></table></div><div class="legend"><b>Status Legend:</b> P = Present · P1/P2 = Short Leave · A = Absent · C/L = Casual Leave · C/L2 = Half-day Casual Leave · O/L = Official Leave · O/L2 = Half-day Official Leave · S/L = Sick Leave · H = Holiday · W/O = Weekly Off · L/L = Compensatory Off · H/L = Half-day Leave · L/O = Lay Off</div><div class="footnote">Blank cells indicate no attendance entry. Duty hours are calculated from saved attendance statuses. OT hours are shown separately.</div></body></html>';
   }
   function exportMonthHtml(){downloadBlob(monthlyRegisterHtml(),"Attendance-"+first.slice(0,7)+".html","text/html;charset=utf-8");message("Monthly HTML register downloaded.");}
-  function exportMonthExcel(){
+  async function exportMonthExcel(){
     const roster=sortEmployees(employees.filter(e=>e.is_active&&(!profile.employee_id||canSeeAll||e.id===profile.employee_id)));
     const headers=["Control No","Employee Name","Department",...days.map(d=>{const date=dateKey(new Date(year,month.getMonth(),d));return weekday(date)+" "+d;}),"Present","C/L","O/L","S/L","Absent","Duty Hours","OT Hours"];
     const rows:unknown[][]=[["EMPLOYEE ATTENDANCE REGISTER"],[MONTHS[month.getMonth()]+" "+year],headers];
-    for(const emp of roster){const records=days.map(d=>{const date=dateKey(new Date(year,month.getMonth(),d));return {date,status:lookup.get(emp.id+"|"+date)?.status||""};});
+    for(const emp of roster){
+      const records=days.map(d=>{const date=dateKey(new Date(year,month.getMonth(),d));return {date,status:lookup.get(emp.id+"|"+date)?.status||""};});
       const present=records.reduce((sum,x)=>sum+presentDayValue(x.status),0);
       const casualHours=records.filter(x=>x.status==="C/L").length*8+records.filter(x=>x.status==="C/L2").length*4+records.filter(x=>x.status==="P1").length+records.filter(x=>x.status==="P2").length*2;
       const officialHours=records.filter(x=>x.status==="O/L").length*8+records.filter(x=>x.status==="O/L2").length*4;
-      const sick=records.filter(x=>x.status==="S/L").length;const absent=records.reduce((sum,x)=>sum+absentDayValue(x.status),0);
+      const sick=records.filter(x=>x.status==="S/L").length;
+      const absent=records.reduce((sum,x)=>sum+absentDayValue(x.status),0);
       const duty=records.reduce((sum,x)=>sum+(DUTY_HOURS[x.status]??0),0);
       const ot=overtimeEntries.filter(x=>x.employee_id===emp.id&&x.overtime_date>=first&&x.overtime_date<=last).reduce((sum,x)=>sum+Number(x.hours||0),0);
-      rows.push([emp.employee_code,emp.full_name,emp.department||"",...records.map(x=>x.status),formatDays(present),formatLeaveUnits(casualHours),formatLeaveUnits(officialHours),sick,formatDays(absent),duty,ot]);}
-    const ws=XLSX.utils.aoa_to_sheet(rows);ws["!cols"]=[{wch:12},{wch:28},{wch:18},...days.map(()=>({wch:8})),{wch:10},{wch:22},{wch:18},{wch:8},{wch:10},{wch:12},{wch:10}];
-    ws["!merges"]=[{s:{r:0,c:0},e:{r:0,c:headers.length-1}},{s:{r:1,c:0},e:{r:1,c:headers.length-1}}];
-    const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"Monthly Register");XLSX.writeFile(wb,"Attendance-"+first.slice(0,7)+".xlsx");message("Excel workbook downloaded.");
+      rows.push([emp.employee_code,emp.full_name,emp.department||"",...records.map(x=>x.status),formatDays(present),formatLeaveUnits(casualHours),formatLeaveUnits(officialHours),sick,formatDays(absent),duty,ot]);
+    }
+    const workbook=new ExcelJS.Workbook();
+    const sheet=workbook.addWorksheet("Monthly Register");
+    sheet.addRows(rows);
+    sheet.mergeCells(1,1,1,headers.length);
+    sheet.mergeCells(2,1,2,headers.length);
+    sheet.columns=headers.map((_,i)=>({width:i===0?12:i===1?28:i===2?18:i<headers.length-7?8:16}));
+    sheet.getRow(1).font={bold:true,size:16};
+    sheet.getRow(2).font={bold:true,size:13};
+    sheet.getRow(3).font={bold:true};
+    sheet.views=[{state:"frozen",ySplit:3,xSplit:3}];
+    const buffer=await workbook.xlsx.writeBuffer();
+    downloadBlob(buffer as unknown as BlobPart,"Attendance-"+first.slice(0,7)+".xlsx","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    message("Excel workbook downloaded.");
   }
   function exportMonthPdf(){
     const printWindow=window.open("","_blank");
@@ -592,7 +605,7 @@ export default function App({profile}:{profile:Profile}){
   function exportEmployees(){
     csvDownload([["Control No","Name","Department","Designation","Phone","Email","Joining Date","Active"],...employees.map(e=>[e.employee_code,e.full_name,e.department,e.designation,e.phone,e.email,e.joining_date,e.is_active?"Yes":"No"])],"employees.csv");
   }
-  const totals=(id:string)=>{const rows=attendance.filter(a=>a.employee_id===id&&a.attendance_date>=yearFirst&&a.attendance_date<=yearLast);const casualHours=rows.filter(a=>a.status==="C/L").length*8+rows.filter(a=>a.status==="C/L2").length*4+rows.filter(a=>a.status==="P1").length+rows.filter(a=>a.status==="P2").length*2;return STATUSES.map(s=>({s,n:rows.filter(a=>a.status===s).length*(["C/L2","O/L2","H/L","LL/2","A2"].includes(s)?0.5:1)})).concat([{s:"C/L Used",n:formatLeaveUnits(casualHours)},{s:"C/L Left",n:formatLeaveUnits(Math.max(0,80-casualHours))}]);};
+  const totals=(id:string)=>{const rows=attendance.filter(a=>a.employee_id===id&&a.attendance_date>=yearFirst&&a.attendance_date<=yearLast);const casualHours=rows.filter(a=>a.status==="C/L").length*8+rows.filter(a=>a.status==="C/L2").length*4+rows.filter(a=>a.status==="P1").length+rows.filter(a=>a.status==="P2").length*2;const statusTotals:{s:string;n:number|string}[]=STATUSES.map(s=>({s,n:rows.filter(a=>a.status===s).length*(["C/L2","O/L2","H/L","LL/2","A2"].includes(s)?0.5:1)}));return statusTotals.concat([{s:"C/L Used",n:formatLeaveUnits(casualHours)},{s:"C/L Left",n:formatLeaveUnits(Math.max(0,80-casualHours))}]);};
   const monthCount=(status:string)=>status==="P"?attendance.filter(a=>a.attendance_date>=first&&a.attendance_date<=last).reduce((sum,a)=>sum+presentDayValue(a.status),0):attendance.filter(a=>a.status===status&&a.attendance_date>=first&&a.attendance_date<=last).length;
   async function saveEmployee(e:FormEvent){
     e.preventDefault();if(!canManage)return;setBusy(true);
