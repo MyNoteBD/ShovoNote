@@ -58,11 +58,34 @@ export default function AuthGate() {
 
   useEffect(()=>{
     let active=true;
-    const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,s)=>{
+    let initialSessionResolved=false;
+    const handleSession=(s:any)=>{
       // Defer database work until Supabase has released its auth event lock.
       Promise.resolve().then(()=>active?withTimeout(load(s),15000):undefined).catch(err=>{
         if(active){setError(err instanceof Error?err.message:"Secure connection unavailable. Please retry.");setLoading(false);}
       });
+    };
+    const {data:{subscription}}=supabase.auth.onAuthStateChange((event,s)=>{
+      if(event==="INITIAL_SESSION"){
+        if(initialSessionResolved)return;
+        initialSessionResolved=true;
+      } else {
+        initialSessionResolved=true;
+      }
+      handleSession(s);
+    });
+    // Explicit initialization is a fallback for browsers where the initial auth event
+    // is delayed or not delivered during hydration (which otherwise leaves the splash screen forever).
+    void withTimeout(supabase.auth.getSession(),12000).then(({data,error})=>{
+      if(error)throw error;
+      if(!active||initialSessionResolved)return;
+      initialSessionResolved=true;
+      handleSession(data.session);
+    }).catch(err=>{
+      if(active&&!initialSessionResolved){
+        setError(err instanceof Error?err.message:"Secure connection unavailable. Please retry.");
+        setLoading(false);
+      }
     });
     return ()=>{active=false;subscription.unsubscribe();};
   },[]);
