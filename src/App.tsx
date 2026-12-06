@@ -785,7 +785,7 @@ export default function App({profile}:{profile:Profile}){
     if(!["staff","viewer","super_viewer","admin"].includes(nextRole||""))return;
     setBusy(true);
     const {error}=await supabase.from("profiles").update({role:nextRole}).eq("user_id",userId).eq("organization_id",profile.organization_id);
-    if(error)message(error.message,true);else{message("Account role updated.");await load();}
+    if(error)message(error.message,true);else{setRoleDrafts(prev=>({...prev,[userId]:nextRole}));message("Account role updated.");await load();}
     setBusy(false);
   }
   async function saveAccess(e:React.FormEvent){
