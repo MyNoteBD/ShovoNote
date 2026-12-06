@@ -5,7 +5,7 @@ const App = lazy(()=>import("./App"));
 export type Profile = {
   user_id: string;
   organization_id: string;
-  role: "owner" | "admin" | "viewer" | "staff";
+  role: "owner" | "admin" | "viewer" | "super_viewer" | "staff";
   employee_id: string | null;
   display_name: string | null;
   password_change_required?: boolean;
