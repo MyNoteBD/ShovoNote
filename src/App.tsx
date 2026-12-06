@@ -286,7 +286,7 @@ export default function App({profile}:{profile:Profile}){
   }),{employees:0,entries:0,days:0,official:0,casual:0,sick:0,other:0}),[leaveReportRows]);
   const leaveReportNoteLookup=useMemo(()=>new Map(leaveReportNotes.map(n=>[n.employee_id+"|"+n.note_date,n.note])),[leaveReportNotes]);
   const selectedEmployeeRow=employeeMap.get(selectedEmployee);
-  const activeProfileEmployeeId=canManage?selectedProfileEmployeeId:profile.employee_id||"";
+  const activeProfileEmployeeId=canSeeAll?selectedProfileEmployeeId:profile.employee_id||"";
   const activeProfileEmployee=employeeMap.get(activeProfileEmployeeId);
   const activeEmployeeProfile=employeeProfiles.find(row=>row.employee_id===activeProfileEmployeeId);
   const days=Array.from({length:new Date(year,month.getMonth()+1,0).getDate()},(_,i)=>i+1);
@@ -362,7 +362,7 @@ export default function App({profile}:{profile:Profile}){
     setBusy(false);
   }
   useEffect(()=>{void load();},[year,profile.user_id]);
-  useEffect(()=>{if(canManage&&!selectedProfileEmployeeId&&employees.length)setSelectedProfileEmployeeId(employees[0].id);},[canManage,selectedProfileEmployeeId,employees]);
+  useEffect(()=>{if(canSeeAll&&!selectedProfileEmployeeId&&employees.length)setSelectedProfileEmployeeId(employees[0].id);},[canSeeAll,selectedProfileEmployeeId,employees]);
   useEffect(()=>{
     if(tab!=="profile"||!activeProfileEmployeeId)return;
     const row=employeeProfiles.find(item=>item.employee_id===activeProfileEmployeeId);
@@ -1044,7 +1044,7 @@ export default function App({profile}:{profile:Profile}){
       {tab==="calendar"&&<>{canManage&&<div className="panel"><h3>Leave / Holiday / Weekly Off Add Please</h3><form className="form-grid" onSubmit={saveEvent}><Field label=""><input type="date" required value={eventForm.event_date} onChange={e=>setEventForm({...eventForm,event_date:e.target.value})}/></Field><Field label="Type"><select value={eventForm.event_type} onChange={e=>setEventForm({...eventForm,event_type:e.target.value})}><option value="HOLIDAY">Holiday / Public Leave</option><option value="WEEKLY_OFF">Weekly Off / Weekly Off</option><option value="NOTICE">Other Notice</option></select></Field><Field label="Title"><input required value={eventForm.title} onChange={e=>setEventForm({...eventForm,title:e.target.value})}/></Field><Field label="Description"><input value={eventForm.notes} onChange={e=>setEventForm({...eventForm,notes:e.target.value})}/></Field><button className="primary" disabled={busy}><Plus/> Event Add Please</button></form><p className="muted">Adding a Holiday will mark all active employees as H. Adding a Weekly Off will mark them as W/O.</p></div>}<div className="employee-list">{events.map(ev=><div className="employee-row" key={ev.id}><div><b>{ev.event_date} · {ev.title}</b><small>{ev.event_type==="HOLIDAY"?"Holiday":ev.event_type==="WEEKLY_OFF"?"Weekly Off":"Notice"} · {ev.notes||""}</small></div>{canManage&&<button onClick={()=>void deleteEvent(ev.id)}><X/> Delete</button>}</div>)}</div></>}
       {tab==="profile"&&<section className="profile-page">
         <div className="panel profile-panel">
-          <div className="profile-page-heading"><div><h3>Employee Profile</h3><p className="muted">Keep your essential contact and emergency details up to date for office records.</p></div>{canManage&&<Field label="Select Employee"><select value={activeProfileEmployeeId} onChange={e=>setSelectedProfileEmployeeId(e.target.value)}>{sortEmployees(employees).map(emp=><option key={emp.id} value={emp.id}>{emp.employee_code} · {emp.full_name}</option>)}</select></Field>}</div>
+          <div className="profile-page-heading"><div><h3>Employee Profile</h3><p className="muted">Keep your essential contact and emergency details up to date for office records.</p></div>{canSeeAll&&<Field label="Select Employee"><select value={activeProfileEmployeeId} onChange={e=>setSelectedProfileEmployeeId(e.target.value)}>{sortEmployees(employees).map(emp=><option key={emp.id} value={emp.id}>{emp.employee_code} · {emp.full_name}</option>)}</select></Field>}</div>
           {!activeProfileEmployee?<div className="muted">This account is not linked to an employee record. Ask the administrator to link your Control Number before creating an employee profile.</div>:<>
             <div className="profile-identity">
               <div className="profile-avatar">{profileAvatarUrl?<img src={profileAvatarUrl} alt="Employee profile"/>:<span>{activeProfileEmployee.full_name.split(/\s+/).map(part=>part[0]).slice(0,2).join("").toUpperCase()}</span>}</div>
