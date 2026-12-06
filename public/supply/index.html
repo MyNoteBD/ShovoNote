@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#102c26"><title>Supply Desk · Snote</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#17231f;--muted:#75827b;--line:#e3e9e4;--paper:#f4f7f3;--white:#fff;--green:#174d3d;--green2:#246b53;--mint:#e4f1e9;--amber:#f3b64b;--red:#b94b3c;--shadow:0 14px 40px rgba(20,48,36,.08)}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font-family:"DM Sans",sans-serif}button,input{font:inherit}button{cursor:pointer}
+.shell{min-height:100vh;display:grid;grid-template-columns:248px minmax(0,1fr)}aside{background:#102c26;color:#eaf3ed;padding:26px 18px;display:flex;flex-direction:column;gap:28px}.brand{display:flex;align-items:center;gap:12px;padding:0 8px}.brand-mark{height:38px;width:38px;border-radius:12px;background:#d5eddd;color:#174d3d;display:grid;place-items:center;font-size:20px;font-weight:700}.brand strong{font-size:16px;letter-spacing:.02em}.brand small{display:block;color:#9db8aa;font-size:11px;margin-top:2px;letter-spacing:.12em;text-transform:uppercase}.nav-label{font-size:10px;color:#82a094;letter-spacing:.16em;text-transform:uppercase;padding:0 12px;margin-bottom:7px}.nav{display:grid;gap:5px}.nav button{border:0;background:transparent;color:#c7d8ce;text-align:left;padding:12px 13px;border-radius:10px;display:flex;align-items:center;gap:12px;font-size:13px}.nav button .ico{width:18px;text-align:center;font-size:16px}.nav button.active{background:#285747;color:white;box-shadow:inset 3px 0 #e7b94d}.side-note{margin-top:auto;border:1px solid #315447;background:#183a30;padding:14px;border-radius:13px;color:#bdd0c4;font-size:11px;line-height:1.55}.side-note b{display:block;color:#fff;font-size:12px;margin-bottom:4px}
+main{min-width:0;padding:28px clamp(18px,3vw,42px) 48px}.topline{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-bottom:24px}.eyebrow{font-size:11px;text-transform:uppercase;letter-spacing:.15em;color:var(--green2);font-weight:700}.topline h1{font-size:clamp(24px,3vw,34px);margin:5px 0 0;letter-spacing:-.04em}.top-actions{display:flex;align-items:center;gap:9px}.pill{border:1px solid var(--line);background:white;border-radius:999px;padding:9px 13px;color:#53635a;font-size:12px}.user-dot{width:34px;height:34px;background:#e5eee7;border-radius:50%;display:grid;place-items:center;color:var(--green);font-weight:700}
+.notice{display:flex;align-items:flex-start;gap:10px;padding:12px 14px;background:#fff8e9;border:1px solid #f0dfb9;border-radius:12px;color:#735a25;font-size:12px;line-height:1.5;margin-bottom:20px}.notice b{color:#634817}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:20px}.stat{background:white;border:1px solid var(--line);border-radius:15px;padding:16px 18px;box-shadow:0 4px 15px rgba(20,48,36,.025)}.stat-top{display:flex;justify-content:space-between;color:var(--muted);font-size:11px}.stat-icon{color:var(--green2);font-size:17px}.stat strong{display:block;font-size:25px;margin-top:10px;letter-spacing:-.04em}.stat small{font-size:11px;color:var(--muted)}
+.panel{background:white;border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);overflow:hidden}.panel-head{padding:18px 20px 14px;display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line)}.panel-head h2{font-size:15px;margin:0;letter-spacing:-.02em}.panel-head p{font-size:11px;color:var(--muted);margin:4px 0 0}.tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.search{border:1px solid var(--line);border-radius:9px;padding:9px 11px;min-width:190px;font-size:12px;outline:none}.search:focus{border-color:#79a48c;box-shadow:0 0 0 3px #e5f1e9}.export{border:1px solid var(--line);background:#fff;border-radius:9px;padding:9px 12px;font-size:11px;color:#43534a}.weekbar{padding:14px 18px;border-bottom:1px solid var(--line);display:flex;gap:6px;overflow:auto;scrollbar-width:thin}.week{border:1px solid transparent;background:#f2f5f2;color:#718078;border-radius:8px;min-width:36px;height:32px;font:500 11px "IBM Plex Mono",monospace}.week.active{background:var(--green);color:white}.week.has-data:not(.active){border-color:#d2e5d8;color:var(--green2);background:#f0f7f2}.table-wrap{overflow:auto;max-height:calc(100vh - 390px);min-height:270px}table{border-collapse:separate;border-spacing:0;width:100%;min-width:1100px;font-size:11px}thead th{position:sticky;top:0;z-index:2;background:#f7f9f7;color:#65746b;font-size:10px;text-transform:uppercase;letter-spacing:.07em;font-weight:700;text-align:left;padding:12px 13px;border-bottom:1px solid var(--line);white-space:nowrap}tbody td{padding:12px 13px;border-bottom:1px solid #edf1ed;white-space:nowrap;color:#3f4e46}tbody tr:hover{background:#f8fbf8}.mono{font-family:"IBM Plex Mono",monospace;font-size:11px}.article{font-weight:700;color:#183d30}.balance{font-family:"IBM Plex Mono",monospace;font-weight:600;color:#255b43}.remark{color:#9a5429;font-weight:600}.tag{display:inline-flex;border-radius:5px;padding:4px 7px;background:#edf4ef;color:#3e6c52;font-size:10px;font-weight:700}.empty{padding:50px 20px;text-align:center;color:var(--muted);font-size:13px}.empty strong{display:block;color:var(--ink);margin-bottom:5px}.foot{padding:12px 18px;display:flex;justify-content:space-between;gap:12px;color:var(--muted);font-size:10px}.view-title{font-size:11px;color:var(--muted);font-weight:500}
+@media(max-width:900px){.shell{grid-template-columns:72px minmax(0,1fr)}aside{padding:22px 10px}.brand{justify-content:center;padding:0}.brand>div:last-child,.nav-label,.nav button span:not(.ico),.side-note{display:none}.nav button{justify-content:center;padding:12px 5px}.nav button .ico{font-size:18px}.stats{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:600px){.shell{display:block}aside{position:sticky;top:0;z-index:5;padding:9px 12px;display:flex;flex-direction:row;align-items:center;gap:10px}.brand{padding:0;flex:0 0 auto}.brand-mark{height:34px;width:34px}.brand>div:last-child{display:block}.brand strong{font-size:13px}.brand small{font-size:9px}.nav{display:flex;overflow:auto;gap:3px;flex:1}.nav button{min-width:40px;padding:9px}.nav button span:not(.ico){display:none}.nav-label,.side-note{display:none}main{padding:20px 12px 35px}.topline{align-items:flex-start}.top-actions .pill{display:none}.stats{gap:7px}.stat{padding:12px 10px}.stat strong{font-size:20px}.stat-top{font-size:9px}.stat small{font-size:9px}.panel-head{align-items:flex-start;flex-direction:column}.tools{width:100%}.search{flex:1;min-width:0}.table-wrap{max-height:none;min-height:250px}.foot{font-size:9px}}
+</style></head>
+<body>
+<div class="shell">
+<aside>
+  <div class="brand"><div class="brand-mark">S</div><div><strong>Snote Supply</strong><small>Supply workspace</small></div></div>
+  <div><div class="nav-label">Workspace</div><nav class="nav">
+    <button class="active" data-view="weekly"><span class="ico">▦</span><span>Weekly Register</span></button>
+    <button data-view="balances"><span class="ico">◫</span><span>All Balances</span></button>
+    <button data-view="remarks"><span class="ico">☷</span><span>Remarks</span></button>
+  </nav></div>
+  <div class="side-note"><b>Independent Supply Module</b>Separate from Attendance. Your weekly records remain individual; repeated Articles are never combined.</div>
+</aside>
+<main>
+  <div class="topline"><div><div class="eyebrow">Snote / Supply</div><h1 id="pageTitle">Weekly Register</h1></div><div class="top-actions"><span class="pill">Preview · Google Sheets not connected</span><div class="user-dot">S</div></div></div>
+  <div class="notice"><span>✳</span><div><b>Layout preview only.</b> This preview uses a few representative rows from your uploaded workbook. No records have been merged, and source links are hidden here. The live Google Sheets connection and complete dataset will be added after you confirm the layout.</div></div>
+  <section class="stats">
+    <div class="stat"><div class="stat-top"><span>WEEK RANGE</span><span class="stat-icon">◷</span></div><strong>01–51</strong><small>Weekly navigation</small></div>
+    <div class="stat"><div class="stat-top"><span>BALANCE RECORDS</span><span class="stat-icon">◫</span></div><strong id="balanceCount">4</strong><small>Individual rows · no totals</small></div>
+    <div class="stat"><div class="stat-top"><span>REMARKS RECORDS</span><span class="stat-icon">☷</span></div><strong id="remarksCount">3</strong><small>Only rows with remarks</small></div>
+  </section>
+  <section class="panel">
+    <div class="panel-head"><div><h2 id="tableTitle">Week 46 <span class="view-title">· original columns</span></h2><p id="tableSubtitle">Select a week or use the dedicated Balance and Remarks views.</p></div><div class="tools"><input id="search" class="search" placeholder="Search Article, Plan, Dept, remarks…"><button class="export" id="reset">Reset view</button></div></div>
+    <div class="weekbar" id="weekbar"></div>
+    <div class="table-wrap" id="tableWrap"><table><thead id="thead"></thead><tbody id="tbody"></tbody></table></div>
+    <div class="foot"><span id="rowCount">Showing individual records</span><span>Source row identity: Week + Row No.</span></div>
+  </section>
+</main></div>
+<script>
+const rows=[
+{week:46,row:3,fields:[["Lab","Yes"],["Target BK WK",""],["FZ",""],["Link","Hidden in preview"],["Dept","425A"],["Plan","6502A"],["Article","561-6144"],["Pho.","Add Photo"],["C/H",""],["Pairs","500"],["F/S",""],["680.0","8"],["Remarks","LESS 8"]]},
+{week:46,row:4,fields:[["Lab","Yes"],["Target BK WK",""],["FZ",""],["Link","Hidden in preview"],["Dept","427A"],["Plan","6422A"],["Article","461-7952"],["Pho.","Linked photo"],["C/H",""],["Pairs","1000"],["F/S",""],["680.0","19"],["Remarks","LESS 19"]]},
+{week:48,row:3,fields:[["Lab","Yes"],["FZ",""],["Link","Hidden in preview"],["Dept","431A"],["Plan","6486A"],["Article","351-1979"],["Pho.","Linked photo"],["C/H","R"],["Pairs","500"],["F/S",""],["680.0","0"],["Remarks","134 Sole Shot"]]},
+{week:50,row:4,fields:[["Lab","Yes"],["Link","Hidden in preview"],["Dept","431A"],["Plan","6496K"],["Article","840-4017"],["Pho.","Add Photo"],["C/H","R"],["Pairs","990"],["F/S","2"],["680.0","0"],["Remarks","B/C: 845-2300 (2)"]]},
+{week:50,row:3,fields:[["Lab",""],["Link","Hidden in preview"],["Dept","431A"],["Plan","6496I"],["Article","840-6032"],["Pho.","Add Photo"],["C/H","R"],["Pairs","1188"],["F/S",""],["680.0","1188"],["Remarks",""]]}
+];
+let view="weekly",week=46;
+const $=id=>document.getElementById(id);
+const weekbar=$("weekbar");
+for(let i=1;i<=51;i++){const b=document.createElement("button");b.className="week"+([46,48,50].includes(i)?" has-data":"")+(i===week?" active":"");b.textContent=String(i).padStart(2,"0");b.onclick=()=>{week=i;view="weekly";render()};weekbar.appendChild(b)}
+document.querySelectorAll(".nav button").forEach(b=>b.addEventListener("click",()=>{view=b.dataset.view;document.querySelectorAll(".nav button").forEach(x=>x.classList.toggle("active",x===b));render()}));
+function getFields(r){return Object.fromEntries(r.fields)}
+function render(){
+ const titles={weekly:"Weekly Register",balances:"All Balances",remarks:"Remarks"};
+ $("pageTitle").textContent=titles[view];$("tableTitle").innerHTML=(view==="weekly"?"Week "+String(week).padStart(2,"0"):titles[view])+' <span class="view-title">· individual records</span>';
+ $("tableSubtitle").textContent=view==="weekly"?"Original week layout and every source column.":view==="balances"?"Each row stays separate. No Article grouping, no combined balance.":"All rows containing a remark, with their original week and row identity.";
+ weekbar.style.display=view==="weekly"?"flex":"none";
+ let list=rows.filter(r=>view==="weekly"?r.week===week:view==="remarks"?!!getFields(r).Remarks:view==="balances"?true:false);
+ const q=$("search").value.trim().toLowerCase();if(q)list=list.filter(r=>[r.week,r.row,...r.fields.flatMap(x=>x)].join(" ").toLowerCase().includes(q));
+ const headers=[];list.forEach(r=>r.fields.forEach(([k])=>{if(!headers.includes(k))headers.push(k)}));
+ const fixed=["Week","Source Row"];const allHeaders=view==="weekly"?fixed.concat(headers):fixed.concat(headers);
+ $("thead").innerHTML="<tr>"+allHeaders.map(h=>"<th>"+h.replaceAll("&","&amp;").replaceAll("<","&lt;")+"</th>").join("")+"</tr>";
+ $("tbody").innerHTML="";
+ if(!list.length){$("tbody").innerHTML='<tr><td class="empty" colspan="'+allHeaders.length+'"><strong>No preview rows in this view</strong>Other weeks will populate when the complete Google Sheets source is connected.</td></tr>'}
+ list.forEach(r=>{const f=getFields(r),tr=document.createElement("tr");tr.innerHTML=allHeaders.map(h=>{let v=h==="Week"?String(r.week).padStart(2,"0"):h==="Source Row"?"#"+r.row:(f[h]??"");let cls=h==="Article"?"article":h==="680.0"?"balance":h==="Remarks"&&v?"remark":"";return '<td class="'+cls+'">'+String(v).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;")+'</td>'}).join("");$("tbody").appendChild(tr)});
+ $("rowCount").textContent="Showing "+list.length+" separate record"+(list.length===1?"":"s")+" · no duplicate merging";
+ $("balanceCount").textContent=rows.length;$("remarksCount").textContent=rows.filter(r=>!!getFields(r).Remarks).length;
+ weekbar.querySelectorAll(".week").forEach((b,i)=>b.classList.toggle("active",view==="weekly"&&i+1===week));
+}
+$("search").addEventListener("input",render);$("reset").onclick=()=>{$("search").value="";week=46;view="weekly";document.querySelectorAll(".nav button").forEach(x=>x.classList.toggle("active",x.dataset.view==="weekly"));render()};
+render();
+</script></body></html>
