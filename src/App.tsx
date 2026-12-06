@@ -297,7 +297,7 @@ export default function App({profile}:{profile:Profile}){
       setEmployees(cached.employees);setAttendance(cached.attendance);setDailyNotes(cached.dailyNotes||[]);
       setDraftDailyNotes(Object.fromEntries((cached.dailyNotes||[]).map(n=>[n.employee_id+"|"+n.note_date,n.note||""])));
       setOvertimeEntries(cached.overtimeEntries||[]);setLeaves(profile.role==="staff"?(cached.leaves||[]).filter(l=>l.start_date>="2026-12-01"):(cached.leaves||[]));setAttendanceLeaveApprovals(cached.attendanceLeaveApprovals||[]);setEvents(profile.role==="staff"?(cached.events||[]).filter(ev=>ev.event_date>="2026-12-01"):(cached.events||[]));
-      if(canManage){setUsers(cached.users||[]);setBackups(cached.backups||[]);}
+      if(canSeeAll){setUsers(cached.users||[]);setBackups(cached.backups||[]);}
     }
     setBusy(!cached);setNotice("");
     const fetchPaged=async<T,>(table:string,select:string,dateColumn:string):Promise<{rows:T[];error:any}>=>{
@@ -324,8 +324,8 @@ export default function App({profile}:{profile:Profile}){
       supabase.from("leave_requests").select("id,employee_id,leave_type,start_date,end_date,reason,status,created_at").order("created_at",{ascending:false}),
       fetchPaged<AttendanceLeaveApproval>("attendance_leave_approvals","id,attendance_id,employee_id,attendance_date,attendance_status,approval_status,created_at,reviewed_at,reviewed_by","attendance_date"),
       supabase.from("calendar_events").select("id,event_date,event_type,title,notes").gte("event_date",yearFirst).lte("event_date",yearLast).order("event_date"),
-      canManage?supabase.from("profiles").select("user_id,organization_id,role,employee_id,display_name,password_change_required").order("display_name"):Promise.resolve({data:cached?.users||[],error:null}),
-      canManage?supabase.from("backup_files").select("id,file_name,storage_path,file_size,created_at").order("created_at",{ascending:false}):Promise.resolve({data:cached?.backups||[],error:null}),
+      canSeeAll?supabase.from("profiles").select("user_id,organization_id,role,employee_id,display_name,password_change_required").order("display_name"):Promise.resolve({data:cached?.users||[],error:null}),
+      canSeeAll?supabase.from("backup_files").select("id,file_name,storage_path,file_size,created_at").order("created_at",{ascending:false}):Promise.resolve({data:cached?.backups||[],error:null}),
       supabase.from("employee_profiles").select("*")
     ]);}catch(error){message("Unable to load data: "+(error instanceof Error?error.message:"Please check your connection and retry."),true);setBusy(false);return;}
     const [empRes,attRes,noteRes,otRes,leaveRes,approvalRes,eventRes,userRes,backupRes,employeeProfileRes]=tasks;
@@ -351,10 +351,10 @@ export default function App({profile}:{profile:Profile}){
     if(leaveRes.error){message("Leave Data: "+leaveRes.error.message,true);refreshOk=false;}else setLeaves((leaveRes.data||[]) as Leave[]);
     if(approvalRes.error){message("Leave Approval: "+approvalRes.error.message,true);refreshOk=false;}else setAttendanceLeaveApprovals(approvalRes.rows);
     if(eventRes.error){message("Calendar: "+eventRes.error.message,true);refreshOk=false;}else setEvents((eventRes.data||[]) as Event[]);
-    if(canManage){if(userRes.error||backupRes.error)refreshOk=false;if(!userRes.error)setUsers((userRes.data||[]) as UserProfile[]);if(!backupRes.error)setBackups((backupRes.data||[]) as BackupRow[]);}
+    if(canSeeAll){if(userRes.error||backupRes.error)refreshOk=false;if(!userRes.error)setUsers((userRes.data||[]) as UserProfile[]);if(!backupRes.error)setBackups((backupRes.data||[]) as BackupRow[]);}
     if(employeeProfileRes.error){message("Employee Profiles: "+employeeProfileRes.error.message,true);refreshOk=false;}else setEmployeeProfiles((employeeProfileRes.data||[]) as EmployeePersonalProfile[]);
     if(refreshOk){
-      const snapshot:AppDataCache={version:1,savedAt:Date.now(),employees:sortEmployees((empRes.data||[]) as Employee[]),attendance:attRes.rows,dailyNotes:noteRes.rows,overtimeEntries:otRes.rows,leaves:(leaveRes.data||[]) as Leave[],attendanceLeaveApprovals:approvalRes.rows,events:(eventRes.data||[]) as Event[],users:canManage?((userRes.data||[]) as UserProfile[]):(cached?.users||[]),backups:canManage?((backupRes.data||[]) as BackupRow[]):(cached?.backups||[])};
+      const snapshot:AppDataCache={version:1,savedAt:Date.now(),employees:sortEmployees((empRes.data||[]) as Employee[]),attendance:attRes.rows,dailyNotes:noteRes.rows,overtimeEntries:otRes.rows,leaves:(leaveRes.data||[]) as Leave[],attendanceLeaveApprovals:approvalRes.rows,events:(eventRes.data||[]) as Event[],users:canSeeAll?((userRes.data||[]) as UserProfile[]):(cached?.users||[]),backups:canSeeAll?((backupRes.data||[]) as BackupRow[]):(cached?.backups||[])};
       try{localStorage.setItem(appCacheKey(profile.user_id,profile.organization_id,year),JSON.stringify(snapshot));}catch{message("Data refreshed, but device storage is full. Clear browser cache to enable offline cache.",true);}
     }
     setBusy(false);
