@@ -1801,3 +1801,99 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .profile-save-row{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:7px}
 .profile-save-row span{font-size:10px;color:#89958e}
 @media(max-width:650px){.profile-panel{padding:14px}.profile-page-heading{display:flex;flex-direction:column}.profile-page-heading .field{width:100%;min-width:0}.profile-identity{padding:13px;gap:12px;flex-wrap:wrap}.profile-avatar{width:68px;height:68px}.profile-identity-main h2{font-size:17px}.profile-photo-button{margin-left:80px}.profile-readonly-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.profile-readonly-grid>div{padding:10px}.profile-section-title{align-items:flex-start;flex-direction:column}.profile-save-row{align-items:stretch;flex-direction:column}.profile-save-row button{justify-content:center}}
+
+
+/* Annual calendar: one full-width month per row, with readable dates and status labels */
+.annual-calendar-months{
+  display:grid!important;
+  grid-template-columns:minmax(0,1fr)!important;
+  gap:14px!important;
+}
+.annual-calendar-months .mini-month{
+  padding:12px 14px;
+  border-radius:12px;
+  background:#fff;
+}
+.annual-calendar-months .mini-month>b{
+  display:block;
+  margin-bottom:7px;
+  color:#24483a;
+  font-size:15px;
+}
+.annual-calendar-months .days{
+  grid-template-columns:repeat(7,minmax(0,1fr));
+  gap:5px;
+  margin-top:8px;
+}
+.annual-calendar-months .days>span{
+  min-height:66px;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:3px;
+  padding:5px 2px;
+  border:1px solid #edf1ee;
+  border-radius:7px;
+  font-size:14px;
+  line-height:1.15;
+}
+.annual-calendar-months .days>span.weekday-label{
+  min-height:28px;
+  border:0;
+  background:#f3f7f4;
+  color:#62756a;
+  font-size:11px;
+  font-weight:700;
+}
+.annual-calendar-months .days>span.weekday-label.friday-label{
+  background:#fff0f0!important;
+  color:#bd5b61!important;
+}
+.annual-calendar-months .days>span.calendar-empty-day{
+  min-height:0;
+  border:0;
+  padding:0;
+}
+.annual-calendar-day{
+  position:relative;
+  cursor:default;
+}
+.annual-calendar-day.official-holiday-cell{
+  background:#fff7f6;
+  border-color:#f4e0df;
+}
+.annual-calendar-day.personal-leave-cell{
+  border-color:#f1dfbf;
+}
+.calendar-day-number{
+  font-size:14px;
+  font-weight:750;
+  color:#2b4338;
+  font-variant-numeric:tabular-nums;
+}
+.calendar-day-status .status-read{
+  min-width:0;
+  padding:2px 5px;
+  font-size:10px;
+}
+.calendar-off-label{
+  color:#b85b61;
+  font-size:9px;
+  line-height:1;
+  font-weight:750;
+}
+.annual-calendar-day.has-day-note{cursor:pointer}
+.annual-calendar-day .leave-proof-mark{position:absolute;right:3px;top:3px}
+@media(max-width:650px){
+  .annual-calendar-months .mini-month{padding:9px}
+  .annual-calendar-months .days{gap:3px}
+  .annual-calendar-months .days>span{min-height:54px;font-size:12px;padding:4px 1px}
+  .annual-calendar-months .days>span.weekday-label{min-height:24px;font-size:9px}
+  .calendar-day-number{font-size:12px}
+  .calendar-day-status .status-read{font-size:9px;padding:2px 3px}
+  .calendar-off-label{font-size:8px}
+}
+@media print{
+  .annual-calendar-months .mini-month{break-inside:avoid}
+}
