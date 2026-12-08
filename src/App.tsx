@@ -974,10 +974,10 @@ export default function App({profile}:{profile:Profile}){
       <nav className="top-navigation">{tabs.map(t=><button key={t.id} className={tab===t.id?"active":""} onClick={()=>setTab(t.id)}>{t.icon}{t.label}</button>)}</nav>
       {notice&&<div className={noticeError?"notice error":"notice success"}>{notice}</div>}
       {tab!=="access"&&tab!=="backups"&&<section className="stats">
-        <div><span>Total Employee</span><strong>{canSeeAll?employees.filter(e=>e.is_active).length:(profile.employee_id?1:0)}</strong></div>
-        <div><span>This Month Present</span><strong>{canSeeAll?monthCount("P"):attendance.filter(a=>a.employee_id===profile.employee_id&&a.attendance_date>=first&&a.attendance_date<=last).reduce((sum,a)=>sum+presentDayValue(a.status),0)}</strong></div>
-        <div><span>This Month OT Hours</span><strong>{monthOTTotal.toLocaleString("en-US")}</strong></div>
-        <div><span>Pending Leave </span><strong>{canManage?attendanceLeaveApprovals.filter(a=>a.approval_status==="pending").length:leaves.filter(l=>l.status==="pending"&&l.employee_id===profile.employee_id).length}</strong></div>
+        <div><span>Total Employees</span><strong>{canSeeAll?employees.filter(e=>e.is_active).length:(profile.employee_id?1:0)}</strong></div>
+        <div><span>This Month Present (Days)</span><strong>{canSeeAll?monthCount("P"):attendance.filter(a=>a.employee_id===profile.employee_id&&a.attendance_date>=first&&a.attendance_date<=last).reduce((sum,a)=>sum+presentDayValue(a.status),0)}</strong></div>
+        <div><span>This Month OT (Hours)</span><strong>{monthOTTotal.toLocaleString("en-US")}</strong></div>
+        <div><span>Pending Leave (Requests)</span><strong>{canManage?attendanceLeaveApprovals.filter(a=>a.approval_status==="pending").length:leaves.filter(l=>l.status==="pending"&&l.employee_id===profile.employee_id).length}</strong></div>
       </section>}
 
       {(tab==="month"||tab==="year"||tab==="mine")&&<div className="toolbar">
