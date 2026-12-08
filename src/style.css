@@ -1957,3 +1957,10 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
     min-height:24px!important;
   }
 }
+
+
+/* Annual calendar: keep leave cells compact; notes are opened only by double-click. */
+.annual-calendar-months .annual-calendar-day.annual-leave-day{background:#fff0c2!important;border-color:#e8ca78!important;color:#75551b!important}
+.annual-calendar-months .annual-calendar-day.annual-leave-day .calendar-day-number{color:#75551b!important}
+.annual-calendar-months .annual-calendar-day.annual-leave-day .calendar-day-status .status-read{background:transparent!important;color:#75551b!important;box-shadow:none!important}
+.annual-calendar-months .annual-calendar-day.has-day-note{cursor:default}
