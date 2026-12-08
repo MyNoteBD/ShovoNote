@@ -1922,3 +1922,38 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   .annual-calendar-months .days>span{min-height:58px}
   .annual-calendar-months .calendar-day-note{font-size:8px}
 }
+
+
+/* Keep every annual-calendar week in a strict, equal-height row. */
+.annual-calendar-months .days{
+  grid-template-rows:28px repeat(6,74px)!important;
+  grid-auto-rows:74px!important;
+  align-items:stretch!important;
+}
+.annual-calendar-months .days>span:not(.weekday-label){
+  width:100%!important;
+  height:100%!important;
+  min-height:0!important;
+  aspect-ratio:auto!important;
+  box-sizing:border-box!important;
+}
+.annual-calendar-months .days>span.weekday-label{
+  height:28px!important;
+  min-height:28px!important;
+  align-self:stretch!important;
+}
+.annual-calendar-months .days>span.calendar-empty-day{
+  background:transparent!important;
+  border:0!important;
+  padding:0!important;
+}
+@media(max-width:650px){
+  .annual-calendar-months .days{
+    grid-template-rows:24px repeat(6,58px)!important;
+    grid-auto-rows:58px!important;
+  }
+  .annual-calendar-months .days>span.weekday-label{
+    height:24px!important;
+    min-height:24px!important;
+  }
+}
