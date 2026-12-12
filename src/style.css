@@ -2093,3 +2093,6 @@ footer{color:#7b8b81}
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
+
+.pending-card-hint{display:block;margin-top:6px;color:#8c5b50;font-size:10px;font-weight:750;letter-spacing:.01em}
+.stats>.pending-leave-stat:hover .pending-card-hint{color:#774238;text-decoration:underline;text-underline-offset:3px}
