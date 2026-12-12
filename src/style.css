@@ -2094,5 +2094,32 @@ footer{color:#7b8b81}
   *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
 
-.pending-card-hint{display:block;margin-top:6px;color:#8c5b50;font-size:10px;font-weight:750;letter-spacing:.01em}
-.stats>.pending-leave-stat:hover .pending-card-hint{color:#774238;text-decoration:underline;text-underline-offset:3px}
+/* Correct selectors for the actual Snote layout */
+:root{font-family:'Plus Jakarta Sans','Noto Sans Bengali',sans-serif}
+body{background:#f3f7f4;color:#1c332b}
+.sidebar{background:linear-gradient(180deg,#174b3b 0%,#103d32 100%);box-shadow:5px 0 24px #173f3310}
+.sidebar nav{gap:6px}
+.sidebar nav button{border-radius:10px;min-height:42px;font-weight:600;transition:background .16s ease,transform .16s ease}
+.sidebar nav button.active{background:#ffffff22;box-shadow:inset 3px 0 #a9d9b9}
+.sidebar nav button:hover{transform:translateX(2px)}
+.main{padding:26px 30px;max-width:1900px}
+.topbar{background:#fff;border:1px solid #e0e9e3;border-radius:16px;padding:17px 20px;box-shadow:0 5px 20px #173f3308}
+.topbar h1{font-size:24px;font-weight:800;letter-spacing:-.04em;color:#1b4232}
+.topbar p{color:#718278}
+.top-navigation{background:#fff;border:1px solid #e0e9e3;border-radius:13px;padding:7px;box-shadow:0 4px 16px #173f3308}
+.top-navigation button{border-radius:9px;font-weight:650}
+.top-navigation button.active{background:#176b50;color:white;box-shadow:0 3px 9px #176b5028}
+.stats{grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:13px;margin:18px 0 22px}
+.stats>div{border:1px solid #e0e9e3;border-radius:14px;padding:16px 18px;box-shadow:0 4px 16px #173f3308;min-height:82px}
+.stats>div span{font-size:11px;font-weight:700;color:#687c70}
+.stats>div strong{font-size:26px;font-weight:800;color:#183e30;letter-spacing:-.035em}
+.stats>.pending-leave-stat{cursor:pointer}
+.stats>.pending-leave-stat:hover{transform:translateY(-2px);border-color:#9fc8ad;box-shadow:0 8px 22px #173f3314}
+.toolbar{background:#fff;border:1px solid #e0e9e3;border-radius:13px;padding:13px 15px;box-shadow:0 4px 15px #173f3307}
+.table-wrap{border-radius:13px;box-shadow:0 4px 18px #173f3308}
+th{background:#edf4ef;color:#456354;font-weight:750}
+tbody tr:hover td{background-color:#f5faf6}
+.panel,.employee-list,.employee-year,.calendar-year-picker{border:1px solid #e0e9e3;border-radius:14px;box-shadow:0 4px 16px #173f3308}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #70b994;outline-offset:2px}
+@media(max-width:900px){.main{padding:16px}.sidebar{width:210px}.main{margin-left:210px}}
+@media(max-width:700px){.main{margin-left:0;padding:12px}.sidebar{position:static;width:auto;min-height:auto}.sidebar nav{grid-template-columns:repeat(2,minmax(0,1fr))}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.topbar{padding:13px}}
