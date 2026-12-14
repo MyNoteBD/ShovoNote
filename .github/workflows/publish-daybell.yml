@@ -1,0 +1,30 @@
+name: Publish DayBell APK
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/publish-daybell.yml'
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download verified signed APK artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: DayBell-Android-Signed-APK
+          path: release
+          run-id: 49235747965
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Prepare public filename
+        run: cp release/app-release.apk daybell.apk
+      - name: Publish DayBell v1.0.1 release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: daybell-v1.0.1
+          name: DayBell v1.0.1
+          make_latest: true
+          overwrite_files: true
+          files: daybell.apk
