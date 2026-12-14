@@ -1,14 +1,17 @@
 # DayBell — Android Reminder & Alarm
 
-DayBell is a standalone Android alarm app. It does not depend on the Snote attendance website.
+DayBell is an Android reminder and alarm app with individual email accounts and private cloud-synced reminders.
 
 ## Features
+- Create an account with email, password, and password confirmation
+- Sign in with an existing email and password
+- Email verification when required by the Supabase Auth project settings
+- Each account can access only its own reminders
+- Reminders sync to Supabase and restore after reinstall when the same account signs in
 - One-time reminders and daily repeating reminders
 - Exact alarm scheduling with Android's alarm manager
-- Full-screen alarm screen with the device's default alarm ringtone
-- Five-minute snooze and dismiss controls
-- Reminder restoration after device reboot
-- On-device storage; no account or network connection required
+- Full-screen alarm screen, selectable alarm tone, snooze, and reboot restoration
+- Google Sign-In is not included yet; it can be added later
 
 ## Permissions required
 On first use, allow notifications and enable:
