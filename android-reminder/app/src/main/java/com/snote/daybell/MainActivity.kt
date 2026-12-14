@@ -47,8 +47,8 @@ class MainActivity : ComponentActivity() {
                 onSave = { title, at, daily ->
                     val reminder = Reminder(UUID.randomUUID().toString(), title, at, daily)
                     try {
-                        ReminderStore.upsert(this, reminder)
                         AlarmScheduler.schedule(this, reminder)
+                        ReminderStore.upsert(this, reminder)
                         reminders.add(reminder)
                     } catch (_: SecurityException) {
                         requestAlarmPermissions()
