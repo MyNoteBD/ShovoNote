@@ -15,7 +15,7 @@ jobs:
       - name: Download verified signed APK artifact
         uses: actions/download-artifact@v4
         with:
-          name: DayBell-Android-Signed-APK
+          name: DayBell-Android-APK
           path: release
           run-id: 49235747965
           github-token: ${{ secrets.GITHUB_TOKEN }}
