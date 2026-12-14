@@ -48,6 +48,7 @@ import java.util.Date
 import java.util.Locale
 import java.util.UUID
 
+// Email account authentication and private cloud sync are wired through DayBellCloud.
 class MainActivity : ComponentActivity() {
     private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> if (granted) requestAlarmPermissions() }
     private var chosenRingtoneUri by mutableStateOf<String?>(null)
@@ -102,7 +103,7 @@ class MainActivity : ComponentActivity() {
                             } else cloudItems
                         }
                         ReminderStore.save(this@MainActivity, loaded)
-                        loaded.forEach { AlarmScheduler.schedule(this@MainActivity, it) }
+                        loaded.forEach { runCatching { AlarmScheduler.schedule(this@MainActivity, it) } }
                         reminders.clear()
                         reminders.addAll(loaded)
                     } catch (error: Exception) {
@@ -135,7 +136,7 @@ class MainActivity : ComponentActivity() {
                                     } else cloudItems
                                 }
                                 ReminderStore.save(this@MainActivity, loaded)
-                                loaded.forEach { AlarmScheduler.schedule(this@MainActivity, it) }
+                                loaded.forEach { runCatching { AlarmScheduler.schedule(this@MainActivity, it) } }
                                 reminders.clear()
                                 reminders.addAll(loaded)
                                 session = signedIn
@@ -163,7 +164,7 @@ class MainActivity : ComponentActivity() {
                                         } else cloudItems
                                     }
                                     ReminderStore.save(this@MainActivity, loaded)
-                                    loaded.forEach { AlarmScheduler.schedule(this@MainActivity, it) }
+                                    loaded.forEach { runCatching { AlarmScheduler.schedule(this@MainActivity, it) } }
                                     reminders.clear()
                                     reminders.addAll(loaded)
                                     session = signedIn
