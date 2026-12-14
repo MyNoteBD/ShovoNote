@@ -73,8 +73,6 @@ jobs:
           path: android-reminder/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           retention-days: 30
-      - name: Prepare public download filename
-        run: cp android-reminder/app/build/outputs/apk/release/app-release.apk daybell.apk
       - name: Publish public DayBell APK release
         uses: softprops/action-gh-release@v2
         with:
