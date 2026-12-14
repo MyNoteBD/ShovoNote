@@ -47,3 +47,5 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
+
+// Trigger signed release build after repository signing secrets are configured.
