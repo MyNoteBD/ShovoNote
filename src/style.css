@@ -2258,3 +2258,18 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
  .canteen-side-by-side{grid-template-columns:1.3fr .7fr;break-inside:avoid}
  .coupon-panel,.coupon-explainer{border:1px solid #bbb}
 }
+
+/* Daily coupon entry lives inside the same date group as food entries. */
+.daily-coupon-row>td{padding:8px 10px 12px!important;background:#f7faf8;border-bottom:1px solid #dfe9e3}
+.daily-coupon-label{font-size:11px;font-weight:800;letter-spacing:.045em;text-transform:uppercase;color:#587267;margin:0 0 7px}
+.daily-coupon-entry{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.daily-coupon-existing{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:150px}
+.daily-coupon-chip{display:inline-flex;align-items:center;gap:6px;padding:5px 8px;border:1px solid #cfe2d6;border-radius:7px;background:#edf7f0;color:#246044;font-size:11px;font-weight:700}
+.daily-coupon-chip small{font-weight:500;color:#64776c}
+.daily-coupon-chip button{padding:2px;border:0;background:transparent;color:#8b5148}
+.daily-coupon-empty{font-size:11px;color:#839189}
+.daily-coupon-form{display:flex;align-items:center;gap:6px;flex:1;justify-content:flex-end;min-width:280px}
+.daily-coupon-form select,.daily-coupon-form input{min-width:0;height:32px;padding:5px 8px;border:1px solid #d7e2db;border-radius:6px;background:white;font-size:11px}
+.daily-coupon-form select{width:125px}.daily-coupon-form input[type=number]{width:95px}.daily-coupon-form input:not([type=number]){width:140px}
+.daily-coupon-form .personal-primary{height:32px;padding:5px 9px;font-size:11px;white-space:nowrap}
+@media(max-width:760px){.daily-coupon-entry{align-items:stretch}.daily-coupon-form{justify-content:flex-start;min-width:100%;flex-wrap:wrap}.daily-coupon-form select{flex:1 1 120px}.daily-coupon-form input{flex:1 1 100px}.daily-coupon-form .personal-primary{flex:0 0 auto}}
