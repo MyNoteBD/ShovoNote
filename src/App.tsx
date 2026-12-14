@@ -2,12 +2,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode, FormEvent, CSSProperties } from "react";
 import { supabase } from "./supabase";
 // The XLSX compressor is loaded only when an export is requested.
-import type { Profile } from "./AuthGate";
+import type { Profile } from "./AuthGate";\nimport PersonalWorkspace from "./PersonalWorkspace";
 import {
   LogOut, Users, CalendarDays, Download, RefreshCw, Phone, ChevronLeft,
   ChevronRight, Search, Printer, ClipboardList, Shield, HardDrive, Plus,
   Check, X, Pencil, Upload, FileDown, UserRound, CalendarCheck, Clock,
-  Camera, Save, UserCircle2
+  Camera, Save, UserCircle2, NotebookPen
 } from "lucide-react";
 
 type Employee = {
@@ -176,7 +176,7 @@ function serializeDailyNote(meta:DailyNoteMeta,employee:string,controlNo:string)
   const data=encodeURIComponent(JSON.stringify(meta));
   return visible+NOTE_META_MARKER+data+"-->";
 }
-export default function App({profile}:{profile:Profile}){
+export default function App({profile,initialTab="month"}:{profile:Profile;initialTab?:string}){
   const canManage=["owner","admin"].includes(profile.role);
   const canSeeAll=["owner","admin","viewer","super_viewer"].includes(profile.role);
   const [cacheSeed]=useState(()=>{try{const saved=localStorage.getItem("shovonote:last-month:"+profile.user_id);const cachedYear=saved?new Date(saved+"T00:00:00").getFullYear():new Date().getFullYear();return readAppCache(profile.user_id,profile.organization_id,cachedYear,profile.role==="staff"?"2026-12-01":undefined);}catch{return null;}});
@@ -213,7 +213,7 @@ export default function App({profile}:{profile:Profile}){
   const [profileDraft,setProfileDraft]=useState<EmployeeProfileDraft>({personal_phone:"",personal_email:"",emergency_contact_name:"",emergency_phone:"",emergency_relation:"",blood_group:"",date_of_birth:"",present_address:"",permanent_address:""});
   const [profileAvatarUrl,setProfileAvatarUrl]=useState("");
   const [backups,setBackups]=useState<BackupRow[]>(cacheSeed?.backups||[]);
-  const [tab,setTab]=useState(()=>{try{return localStorage.getItem("shovonote:last-tab:"+profile.user_id)||"month";}catch{return "month";}});
+  const [tab,setTab]=useState(()=>{if(initialTab!=="month")return initialTab;try{const saved=localStorage.getItem("shovonote:last-tab:"+profile.user_id)||"month";return saved==="personal"?"month":saved;}catch{return "month";}});
   const [month,setMonth]=useState(()=>{try{const saved=localStorage.getItem("shovonote:last-month:"+profile.user_id);const parsed=saved?new Date(saved+"T00:00:00"):new Date();return parsed<new Date("2026-01-01T00:00:00")?new Date(2026,11,1):parsed;}catch{return new Date();}});
   const [busy,setBusy]=useState(false);
   const [search,setSearch]=useState("");
@@ -957,7 +957,7 @@ export default function App({profile}:{profile:Profile}){
   }
 
   const tabs=[
-    {id:"profile",label:"Profile",icon:<UserCircle2/>},
+    {id:"profile",label:"Profile",icon:<UserCircle2/>},\n    {id:"personal",label:"Personal",icon:<NotebookPen/>},
     ...(canSeeAll?[{id:"month",label:"Monthly Register",icon:<CalendarDays/>},{id:"year",label:"Annual Calendar",icon:<CalendarCheck/>},{id:"employees",label:"Employee",icon:<Users/>}]:[{id:"mine",label:"My Attendance",icon:<UserRound/>}]),
     ...(!canSeeAll?[{id:"my-leave-history",label:"My Leave History",icon:<ClipboardList/>}]:[]),
     {id:"overtime",label:"OT Entry",icon:<Clock/>},
@@ -972,9 +972,9 @@ export default function App({profile}:{profile:Profile}){
   return <div className="shell">
     <main className="main">
       <header className="topbar"><div className="brand"><img className="brand-logo" src="/snote-logo.svg" alt="Snote — Employee Attendance System" /><div className="brand-caption"><p>{currentTitle} · Developed by Shovo Sarker</p></div></div><div className="actions header-actions"><button className="icon-btn" onClick={()=>void load()} title="Refresh"><RefreshCw/><span>Refresh</span></button><button className="icon-btn" onClick={()=>window.print()} title="Print / PDF"><Printer/><span>Print</span></button><button onClick={()=>{setShowPasswordChange(true);setNewAccountPassword("");setConfirmAccountPassword("");}}>Change Password</button><button onClick={()=>supabase.auth.signOut()}><LogOut/> <span>Sign Out</span></button></div></header>
-      <nav className="top-navigation" aria-label="Main navigation">{tabs.map(t=><button key={t.id} type="button" aria-current={tab===t.id?"page":undefined} title={"Open "+t.label} className={tab===t.id?"active":""} onClick={()=>{setTab(t.id);window.scrollTo({top:0,behavior:"smooth"});}}>{t.icon}{t.label}</button>)}</nav>
+      <nav className="top-navigation" aria-label="Main navigation">{tabs.map(t=><button key={t.id} type="button" aria-current={tab===t.id?"page":undefined} title={"Open "+t.label} className={tab===t.id?"active":""} onClick={()=>{if(t.id==="personal"){if(window.location.pathname!=="/personal")window.location.href="/personal";else setTab("personal");return;}if(window.location.pathname==="/personal"){window.location.href="/";return;}setTab(t.id);window.scrollTo({top:0,behavior:"smooth"});}}>{t.icon}{t.label}</button>)}</nav>
       {notice&&<div className={noticeError?"notice error":"notice success"}>{notice}</div>}
-      {tab!=="access"&&tab!=="backups"&&<section className="stats">
+      {tab!=="access"&&tab!=="backups"&&tab!=="personal"&&<section className="stats">
         <div><span>Total Employees</span><strong>{canSeeAll?employees.filter(e=>e.is_active).length:(profile.employee_id?1:0)}</strong></div>
         <div><span>This Month Present (Days)</span><strong>{canSeeAll?monthCount("P"):attendance.filter(a=>a.employee_id===profile.employee_id&&a.attendance_date>=first&&a.attendance_date<=last).reduce((sum,a)=>sum+presentDayValue(a.status),0)}</strong></div>
         <div><span>This Month OT (Hours)</span><strong>{monthOTTotal.toLocaleString("en-US")}</strong></div>
@@ -1056,7 +1056,7 @@ export default function App({profile}:{profile:Profile}){
       {tab==="leaves"&&<><div className="panel"><h3>{canManage?"Leave  ":"Leave  Submit Date"}</h3>{profile.role==="staff"&&<form onSubmit={submitLeave} className="form-grid"><Field label="Leave Type"><select value={leaveForm.leave_type} onChange={e=>setLeaveForm({...leaveForm,leave_type:e.target.value})}>{["C/L","O/L","S/L","H/L"].map(s=><option key={s} value={s}>{s} · {LABELS[s]}</option>)}</select></Field><Field label="Start "><input type="date" required min={profile.role==="staff"?"2026-12-01":undefined} value={leaveForm.start_date} onChange={e=>setLeaveForm({...leaveForm,start_date:e.target.value})}/></Field><Field label="End "><input type="date" required min={profile.role==="staff"&&leaveForm.start_date<"2026-12-01"?"2026-12-01":leaveForm.start_date} value={leaveForm.end_date} onChange={e=>setLeaveForm({...leaveForm,end_date:e.target.value})}/></Field><Field label="Reason"><input value={leaveForm.reason} onChange={e=>setLeaveForm({...leaveForm,reason:e.target.value})}/></Field><button className="primary" disabled={busy}> Submit Date</button></form>}</div>
         <LeaveTable leaves={canSeeAll?leaves:leaves.filter(l=>l.employee_id===profile.employee_id)} employeeMap={employeeMap} canReview={canManage} onReview={reviewLeave}/></>}
       {tab==="calendar"&&<>{canManage&&<div className="panel"><h3>Leave / Holiday / Weekly Off Add Please</h3><form className="form-grid" onSubmit={saveEvent}><Field label=""><input type="date" required value={eventForm.event_date} onChange={e=>setEventForm({...eventForm,event_date:e.target.value})}/></Field><Field label="Type"><select value={eventForm.event_type} onChange={e=>setEventForm({...eventForm,event_type:e.target.value})}><option value="HOLIDAY">Holiday / Public Leave</option><option value="WEEKLY_OFF">Weekly Off / Weekly Off</option><option value="NOTICE">Other Notice</option></select></Field><Field label="Title"><input required value={eventForm.title} onChange={e=>setEventForm({...eventForm,title:e.target.value})}/></Field><Field label="Description"><input value={eventForm.notes} onChange={e=>setEventForm({...eventForm,notes:e.target.value})}/></Field><button className="primary" disabled={busy}><Plus/> Event Add Please</button></form><p className="muted">Adding a Holiday will mark all active employees as H. Adding a Weekly Off will mark them as W/O.</p></div>}<div className="employee-list">{events.map(ev=><div className="employee-row" key={ev.id}><div><b>{ev.event_date} · {ev.title}</b><small>{ev.event_type==="HOLIDAY"?"Holiday":ev.event_type==="WEEKLY_OFF"?"Weekly Off":"Notice"} · {ev.notes||""}</small></div>{canManage&&<button onClick={()=>void deleteEvent(ev.id)}><X/> Delete</button>}</div>)}</div></>}
-      {tab==="profile"&&<section className="profile-page">
+      {tab==="personal"&&<PersonalWorkspace userId={profile.user_id} organizationId={profile.organization_id}/> }\n      {tab==="profile"&&<section className="profile-page">
         <div className="panel profile-panel">
           <div className="profile-page-heading"><div><h3>Employee Profile</h3><p className="muted">Keep your essential contact and emergency details up to date for office records.</p></div>{canSeeAll&&<Field label="Select Employee"><select value={activeProfileEmployeeId} onChange={e=>setSelectedProfileEmployeeId(e.target.value)}>{sortEmployees(employees).map(emp=><option key={emp.id} value={emp.id}>{emp.employee_code} · {emp.full_name}</option>)}</select></Field>}</div>
           {!activeProfileEmployee?<div className="muted">This account is not linked to an employee record. Ask the administrator to link your Control Number before creating an employee profile.</div>:<>
