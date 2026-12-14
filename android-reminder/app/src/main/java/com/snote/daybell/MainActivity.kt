@@ -146,6 +146,7 @@ class MainActivity : ComponentActivity() {
             updateMessage = "Allow DayBell to install updates, then return here."
             return
         }
+        pendingUpdateDownloadId = null
         try {
             val install = Intent(Intent.ACTION_VIEW).apply {
                 setDataAndType(apkUri, "application/vnd.android.package-archive")
