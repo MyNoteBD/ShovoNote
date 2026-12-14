@@ -21,7 +21,6 @@ const readData=(key:string):PersonalData=>{
 };
 const money=(n:number)=>"৳"+n.toLocaleString("en-BD",{maximumFractionDigits:2});
 function daysOf(month:string){const [y,m]=month.split("-").map(Number);return new Date(y,m,0).getDate();}
-function dateLabel(date:string){return new Date(date+"T00:00:00").toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"});}
 
 export default function PersonalWorkspace({userId,organizationId}:{userId:string;organizationId:string}){
   const storageKey="snote:personal:v1:"+organizationId+":"+userId;
