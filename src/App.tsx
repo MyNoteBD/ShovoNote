@@ -8,7 +8,7 @@ import {
   LogOut, Users, CalendarDays, Download, RefreshCw, Phone, ChevronLeft,
   ChevronRight, Search, Printer, ClipboardList, Shield, HardDrive, Plus,
   Check, X, Pencil, Upload, FileDown, UserRound, CalendarCheck, Clock,
-  Camera, Save, UserCircle2, NotebookPen
+  Camera, Save, UserCircle2
 } from "lucide-react";
 
 type Employee = {
@@ -959,7 +959,6 @@ export default function App({profile,initialTab="month"}:{profile:Profile;initia
 
   const tabs=[
     {id:"profile",label:"Profile",icon:<UserCircle2/>},
-    {id:"personal",label:"Personal",icon:<NotebookPen/>},
     ...(canSeeAll?[{id:"month",label:"Monthly Register",icon:<CalendarDays/>},{id:"year",label:"Annual Calendar",icon:<CalendarCheck/>},{id:"employees",label:"Employee",icon:<Users/>}]:[{id:"mine",label:"My Attendance",icon:<UserRound/>}]),
     ...(!canSeeAll?[{id:"my-leave-history",label:"My Leave History",icon:<ClipboardList/>}]:[]),
     {id:"overtime",label:"OT Entry",icon:<Clock/>},
@@ -973,8 +972,8 @@ export default function App({profile,initialTab="month"}:{profile:Profile;initia
   const currentTitle=tabs.find(t=>t.id===tab)?.label||"Employee Attendance System";
   return <div className="shell">
     <main className="main">
-      <header className="topbar"><div className="brand"><img className="brand-logo" src="/snote-logo.svg" alt="Snote — Employee Attendance System" /><div className="brand-caption"><p>{currentTitle} · Developed by Shovo Sarker</p></div></div><div className="actions header-actions"><button className="icon-btn" onClick={()=>void load()} title="Refresh"><RefreshCw/><span>Refresh</span></button><button className="icon-btn" onClick={()=>window.print()} title="Print / PDF"><Printer/><span>Print</span></button><button onClick={()=>{setShowPasswordChange(true);setNewAccountPassword("");setConfirmAccountPassword("");}}>Change Password</button><button onClick={()=>supabase.auth.signOut()}><LogOut/> <span>Sign Out</span></button></div></header>
-      <nav className="top-navigation" aria-label="Main navigation">{tabs.map(t=><button key={t.id} type="button" aria-current={tab===t.id?"page":undefined} title={"Open "+t.label} className={tab===t.id?"active":""} onClick={()=>{if(t.id==="personal"){if(window.location.pathname!=="/personal")window.location.href="/personal";else setTab("personal");return;}if(window.location.pathname==="/personal"){window.location.href="/";return;}setTab(t.id);window.scrollTo({top:0,behavior:"smooth"});}}>{t.icon}{t.label}</button>)}</nav>
+      <header className="topbar"><div className="brand"><img className="brand-logo" src="/snote-logo.svg" alt="Snote — Employee Attendance System" /><div className="brand-caption"><p>{currentTitle} · Developed by Shovo Sarker</p></div></div><div className="actions header-actions"><button className="personal-shortcut" type="button" onClick={()=>{window.location.assign("/personal");}}><span>Personal Space</span><span aria-hidden="true">↗</span></button><button className="icon-btn" onClick={()=>void load()} title="Refresh"><RefreshCw/><span>Refresh</span></button><button className="icon-btn" onClick={()=>window.print()} title="Print / PDF"><Printer/><span>Print</span></button><button onClick={()=>{setShowPasswordChange(true);setNewAccountPassword("");setConfirmAccountPassword("");}}>Change Password</button><button onClick={()=>supabase.auth.signOut()}><LogOut/> <span>Sign Out</span></button></div></header>
+      <nav className="top-navigation" aria-label="Main navigation">{tabs.map(t=><button key={t.id} type="button" aria-current={tab===t.id?"page":undefined} title={"Open "+t.label} className={tab===t.id?"active":""} onClick={()=>{setTab(t.id);window.scrollTo({top:0,behavior:"smooth"});}}>{t.icon}{t.label}</button>)}</nav>
       {notice&&<div className={noticeError?"notice error":"notice success"}>{notice}</div>}
       {tab!=="access"&&tab!=="backups"&&tab!=="personal"&&<section className="stats">
         <div><span>Total Employees</span><strong>{canSeeAll?employees.filter(e=>e.is_active).length:(profile.employee_id?1:0)}</strong></div>
