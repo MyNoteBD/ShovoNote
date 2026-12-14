@@ -17,7 +17,7 @@ const defaultFoods:Food[] = [
 const makeId=()=>Math.random().toString(36).slice(2,10);
 const monthKey=(d:Date)=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");
 const readData=(key:string):PersonalData=>{
-  try{const raw=localStorage.getItem(key);if(raw){const value=JSON.parse(raw);return {foods:Array.isArray(value.foods)?value.foods:defaultFoods,lines:Array.isArray(value.lines)?value.lines:[],couponCredits:Array.isArray(value.couponCredits)?value.couponCredits:[],notes:Array.isArray(value.notes)?value.notes:[],reminders:Array.isArray(value.reminders)?value.reminders:[]};}}catch{}
+  try{const raw=localStorage.getItem(key);if(raw){const value=JSON.parse(raw);return {foods:Array.isArray(value.foods)?value.foods:defaultFoods,lines:Array.isArray(value.lines)?value.lines.map((line:BillLine)=>({...line,unitPrice:line.unitPrice??(value.foods||defaultFoods).find((food:Food)=>food.id===line.foodId)?.price??0})):[],couponCredits:Array.isArray(value.couponCredits)?value.couponCredits:[],notes:Array.isArray(value.notes)?value.notes:[],reminders:Array.isArray(value.reminders)?value.reminders:[]};}}catch{}
   return {foods:defaultFoods,lines:[],couponCredits:[],notes:[],reminders:[]};
 };
 const money=(n:number)=>"৳"+n.toLocaleString("en-BD",{maximumFractionDigits:2});
@@ -28,7 +28,7 @@ function DailyCouponEntry({date,credits,onAdd,onRemove}:{date:string;credits:Cou
     <div className="daily-coupon-existing">{credits.map(item=><span className="daily-coupon-chip" key={item.id}><b>{item.couponType}</b> + {money(item.amount)}{item.remarks&&<small>{item.remarks}</small>}<button type="button" title="Remove coupon entry" onClick={()=>onRemove(item.id)}><X size={12}/></button></span>)}{!credits.length&&<span className="daily-coupon-empty">No coupon</span>}</div>
     <form className="daily-coupon-form" onSubmit={submit}>
       <select aria-label="Coupon type" value={type} onChange={e=>setType(e.target.value)}><option>Tea Coupon</option><option>Milk Coupon</option><option>Other Coupon</option></select>
-      <input aria-label="Coupon amount" type="number" min="0.01" step="0.01" placeholder="Amount ৳" value={amount} onChange={e=>setAmount(e.target.value)} required/>
+      {type==="Other Coupon"?<input aria-label="Coupon amount" type="number" min="0.01" step="0.01" placeholder="Amount ৳" value={amount} onChange={e=>setAmount(e.target.value)} required/>:<span className="daily-coupon-fixed">{money(type==="Tea Coupon"?60:40)} fixed</span>}
       <input aria-label="Coupon remarks" placeholder="Remarks (optional)" value={remarks} onChange={e=>setRemarks(e.target.value)}/>
       <button className="personal-primary" type="submit"><Plus size={13}/> Add Coupon</button>
     </form>
