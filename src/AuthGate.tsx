@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from "react";
-import { supabase } from "./supabase";
+import { supabase } from "./supabase";\nimport PersonalWorkspace from "./PersonalWorkspace";
 const App = lazy(()=>import("./App"));
 
 export type Profile = {
@@ -20,7 +20,7 @@ function StartupLoading(){
   return <main className="auth-check-surface" role="status" aria-live="polite"><section className="startup-card"><img className="startup-logo" src="/snote-logo.svg" alt="Snote"/><div className="startup-progress" aria-hidden="true"><span/></div><h1>Snote</h1><p>Preparing your secure workspace</p><small>Securing your session and loading your workspace…</small></section></main>;
 }
 
-export default function AuthGate({initialTab="month"}:{initialTab?:string}={}) {
+export default function AuthGate({initialTab="month",personalOnly=false}:{initialTab?:string;personalOnly?:boolean}={}) {
   const [session,setSession]=useState<any>(null);
   const [profile,setProfile]=useState<Profile|null>(null);
   const [loading,setLoading]=useState(true);
@@ -179,6 +179,11 @@ export default function AuthGate({initialTab="month"}:{initialTab?:string}={}) {
     </form>
     <button type="button" className="link-button" onClick={()=>void supabase.auth.signOut()}>Sign out</button>
   </section></main>;
+
+  if(personalOnly){
+    if(profile.role!=="owner") return <main className="center"><h2>Access denied</h2><p>Personal Space is available only to the workspace owner.</p><button onClick={()=>{window.location.assign("/");}}>Back to Snote</button></main>;
+    return <PersonalWorkspace userId={profile.user_id} organizationId={profile.organization_id}/>;
+  }
 
   return <Suspense fallback={<StartupLoading />}><App profile={profile} initialTab={initialTab}/></Suspense>;
 }
