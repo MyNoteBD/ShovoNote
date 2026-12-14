@@ -19,11 +19,12 @@ object AlarmScheduler {
             context, reminder.id.hashCode(), intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val at = if (reminder.repeatDaily) nextDaily(reminder.triggerAt) else reminder.triggerAt
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !alarmManager.canScheduleExactAlarms()) {
             throw SecurityException("Exact alarm permission is not enabled")
         }
-        alarmManager.setAlarmClock(AlarmManager.AlarmClockInfo(at, pending), pending)
+        // The stored timestamp is the next actual occurrence. Do not advance it here:
+        // doing so skipped the first day for reminders created later today.
+        alarmManager.setAlarmClock(AlarmManager.AlarmClockInfo(reminder.triggerAt, pending), pending)
     }
 
     fun cancel(context: Context, id: String) {
