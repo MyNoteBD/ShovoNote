@@ -14,6 +14,8 @@ object AlarmScheduler {
             putExtra("id", reminder.id)
             putExtra("title", reminder.title)
             putExtra("repeatDaily", reminder.repeatDaily)
+            putExtra("snoozeEnabled", reminder.snoozeEnabled)
+            putExtra("snoozeMinutes", reminder.snoozeMinutes.coerceIn(1, 60))
         }
         val pending = PendingIntent.getBroadcast(
             context, reminder.id.hashCode(), intent,
