@@ -7,6 +7,13 @@ import org.json.JSONObject
 object ReminderStore {
     private const val PREFS = "daybell_reminders"
     private const val KEY = "items"
+    private const val RINGTONE_KEY = "alarm_ringtone_uri"
+
+    fun ringtoneUri(context: Context): String? = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(RINGTONE_KEY, null)
+
+    fun setRingtoneUri(context: Context, uri: String?) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(RINGTONE_KEY, uri).apply()
+    }
 
     fun all(context: Context): List<Reminder> {
         val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, "[]") ?: "[]"
