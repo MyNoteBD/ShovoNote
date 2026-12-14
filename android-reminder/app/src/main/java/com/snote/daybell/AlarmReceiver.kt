@@ -17,6 +17,8 @@ class AlarmReceiver : BroadcastReceiver() {
         val id = intent.getStringExtra("id") ?: return
         val title = intent.getStringExtra("title") ?: "Reminder"
         val repeatDaily = intent.getBooleanExtra("repeatDaily", false)
+        val snoozeEnabled = intent.getBooleanExtra("snoozeEnabled", true)
+        val snoozeMinutes = intent.getIntExtra("snoozeMinutes", 5).coerceIn(1, 60)
         val alarmScreen = Intent(context, AlarmActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
             putExtra("id", id); putExtra("title", title); putExtra("repeatDaily", repeatDaily)
