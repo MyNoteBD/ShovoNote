@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import android.content.Intent
+import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -37,8 +38,18 @@ import java.util.UUID
 
 class MainActivity : ComponentActivity() {
     private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    private var chosenRingtoneUri by mutableStateOf<String?>(null)
+    private val ringtonePicker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == RESULT_OK) {
+            @Suppress("DEPRECATION")
+            val picked = result.data?.getParcelableExtra<Uri>(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
+            chosenRingtoneUri = picked?.toString()
+            ReminderStore.setRingtoneUri(this, chosenRingtoneUri)
+        }
+    }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        chosenRingtoneUri = ReminderStore.ringtoneUri(this)
         if (Build.VERSION.SDK_INT >= 33) notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         setContent {
             val reminders = remember { mutableStateListOf<Reminder>().also { it.addAll(ReminderStore.all(this)) } }
@@ -61,9 +72,24 @@ class MainActivity : ComponentActivity() {
                     ReminderStore.remove(this, reminder.id)
                     reminders.removeAll { it.id == reminder.id }
                 },
-                onPermissionHelp = { requestAlarmPermissions() }
+                onPermissionHelp = { requestAlarmPermissions() },
+                ringtoneLabel = if (chosenRingtoneUri == null) "Device default" else "Custom alarm tone selected",
+                onPickRingtone = { openRingtonePicker() }
             )
         }
+    }
+
+    private fun openRingtonePicker() {
+        val current = chosenRingtoneUri?.let(Uri::parse)
+        val intent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
+            putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
+            putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, "Choose DayBell alarm sound")
+            putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+            putExtra(RingtoneManager.EXTRA_RINGTONE_DEFAULT_URI, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM))
+            putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
+            putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, current ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM))
+        }
+        ringtonePicker.launch(intent)
     }
 
     private fun requestAlarmPermissions() {
@@ -91,7 +117,9 @@ private fun DayBellScreen(
     reminders: List<Reminder>,
     onSave: (String, Long, Boolean) -> Boolean,
     onDelete: (Reminder) -> Unit,
-    onPermissionHelp: () -> Unit
+    onPermissionHelp: () -> Unit,
+    ringtoneLabel: String,
+    onPickRingtone: () -> Unit
 ) {
     val context = LocalContext.current
     var title by remember { mutableStateOf("") }
@@ -121,9 +149,19 @@ private fun DayBellScreen(
                             Spacer(Modifier.height(8.dp))
                             Text("A reminder that\ngets your attention.", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold, lineHeight = 29.sp)
                             Spacer(Modifier.height(8.dp))
-                            Text("Full-screen alarm • Device alarm ringtone", color = Color(0xFFD3DCE8), fontSize = 12.sp)
+                            Text("Full-screen alarm • Choose your alarm sound", color = Color(0xFFD3DCE8), fontSize = 12.sp)
                         }
                         Icon(Icons.Default.Alarm, null, tint = Color(0xFF9DE6D6), modifier = Modifier.size(54.dp))
+                    }
+                }
+                Spacer(Modifier.height(14.dp))
+                Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("ALARM SOUND", color = navy, fontWeight = FontWeight.Bold, fontSize = 12.sp, letterSpacing = 1.sp)
+                            Text(ringtoneLabel, color = Color.Gray, fontSize = 12.sp)
+                        }
+                        TextButton(onClick = onPickRingtone) { Text("Choose & preview") }
                     }
                 }
                 Spacer(Modifier.height(18.dp))
