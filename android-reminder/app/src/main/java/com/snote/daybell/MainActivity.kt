@@ -2,6 +2,11 @@ package com.snote.daybell
 
 import android.Manifest
 import android.app.DatePickerDialog
+import android.app.DownloadManager
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.IntentFilter
+import android.os.Environment
 import android.app.TimePickerDialog
 import android.content.Intent
 import android.media.RingtoneManager
@@ -49,6 +54,14 @@ class MainActivity : ComponentActivity() {
     private var checkingUpdates by mutableStateOf(false)
     private var updateMessage by mutableStateOf("")
     private var updateDownloadUrl by mutableStateOf<String?>(null)
+    private var pendingUpdateDownloadId by mutableStateOf<Long?>(null)
+    private val updateDownloadReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action != DownloadManager.ACTION_DOWNLOAD_COMPLETE) return
+            val id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L)
+            if (id == pendingUpdateDownloadId) installDownloadedUpdate(id)
+        }
+    }
     private val ringtonePicker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == RESULT_OK) {
             @Suppress("DEPRECATION")
@@ -60,6 +73,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         chosenRingtoneUri = ReminderStore.ringtoneUri(this)
+        val downloadFilter = IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE)
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(updateDownloadReceiver, downloadFilter, Context.RECEIVER_NOT_EXPORTED) else @Suppress("DEPRECATION") registerReceiver(updateDownloadReceiver, downloadFilter)
         if (Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -93,9 +108,66 @@ class MainActivity : ComponentActivity() {
                 checkingUpdates = checkingUpdates,
                 updateMessage = updateMessage,
                 updateAvailable = updateDownloadUrl != null,
-                onDownloadUpdate = { updateDownloadUrl?.let { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it))) } },
+                onDownloadUpdate = { updateDownloadUrl?.let { downloadAndInstallUpdate(it) } },
                 onCheckUpdates = { checkForUpdates() }
             )
+        }
+    }
+
+    override fun onDestroy() {
+        try { unregisterReceiver(updateDownloadReceiver) } catch (_: Exception) { }
+        super.onDestroy()
+    }
+
+    private fun downloadAndInstallUpdate(url: String) {
+        try {
+            val request = DownloadManager.Request(Uri.parse(url))
+                .setTitle("DayBell update")
+                .setDescription("Downloading the latest DayBell version")
+                .setMimeType("application/vnd.android.package-archive")
+                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                .setDestinationInExternalFilesDir(this, Environment.DIRECTORY_DOWNLOADS, "DayBell-update.apk")
+            pendingUpdateDownloadId = (getSystemService(DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
+            updateMessage = "Downloading update. Android will ask you to install it when ready."
+        } catch (_: Exception) {
+            updateMessage = "Could not start the update download. Please try again."
+        }
+    }
+
+    private fun installDownloadedUpdate(downloadId: Long) {
+        val manager = getSystemService(DOWNLOAD_SERVICE) as DownloadManager
+        val apkUri = manager.getUriForDownloadedFile(downloadId) ?: run {
+            updateMessage = "Update download failed. Please try again."
+            return
+        }
+        if (Build.VERSION.SDK_INT >= 26 && !packageManager.canRequestPackageInstalls()) {
+            pendingUpdateDownloadId = downloadId
+            startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
+            updateMessage = "Allow DayBell to install updates, then return here."
+            return
+        }
+        try {
+            val install = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(apkUri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(install)
+            updateMessage = "Opening Android installer…"
+        } catch (_: Exception) {
+            updateMessage = "Could not open the Android installer."
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        pendingUpdateDownloadId?.let { id ->
+            val manager = getSystemService(DOWNLOAD_SERVICE) as DownloadManager
+            val query = DownloadManager.Query().setFilterById(id)
+            manager.query(query).use { cursor ->
+                if (cursor.moveToFirst() && cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)) == DownloadManager.STATUS_SUCCESSFUL && (Build.VERSION.SDK_INT < 26 || packageManager.canRequestPackageInstalls())) {
+                    installDownloadedUpdate(id)
+                }
+            }
         }
     }
 
