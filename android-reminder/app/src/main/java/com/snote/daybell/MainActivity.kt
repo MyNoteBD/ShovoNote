@@ -82,35 +82,145 @@ class MainActivity : ComponentActivity() {
             requestAlarmPermissions()
         }
         setContent {
-            val reminders = remember { mutableStateListOf<Reminder>().also { it.addAll(ReminderStore.all(this)) } }
-            DayBellScreen(
-                reminders = reminders,
-                onSave = { title, at, daily, snoozeEnabled, snoozeMinutes ->
-                    val reminder = Reminder(UUID.randomUUID().toString(), title, at, daily, snoozeEnabled, snoozeMinutes)
+            val reminders = remember { mutableStateListOf<Reminder>() }
+            var session by remember { mutableStateOf<DayBellSession?>(null) }
+            var authBusy by remember { mutableStateOf(false) }
+            var authMessage by remember { mutableStateOf("") }
+            var authLoading by remember { mutableStateOf(true) }
+
+            LaunchedEffect(Unit) {
+                val restored = withContext(Dispatchers.IO) { DayBellCloud.restoreSession(this@MainActivity) }
+                session = restored
+                if (restored != null) {
                     try {
-                        AlarmScheduler.schedule(this, reminder)
-                        ReminderStore.upsert(this, reminder)
-                        reminders.add(reminder)
-                        true
-                    } catch (_: SecurityException) {
-                        requestAlarmPermissions()
-                        false
+                        val loaded = withContext(Dispatchers.IO) {
+                            val cloudItems = DayBellCloud.loadReminders(restored)
+                            if (cloudItems.isEmpty()) {
+                                val legacyItems = ReminderStore.all(this@MainActivity)
+                                legacyItems.forEach { DayBellCloud.saveReminder(restored, it) }
+                                legacyItems
+                            } else cloudItems
+                        }
+                        ReminderStore.save(this@MainActivity, loaded)
+                        loaded.forEach { AlarmScheduler.schedule(this@MainActivity, it) }
+                        reminders.clear()
+                        reminders.addAll(loaded)
+                    } catch (error: Exception) {
+                        authMessage = error.message ?: "Could not sync your reminders."
                     }
-                },
-                onDelete = { reminder ->
-                    AlarmScheduler.cancel(this, reminder.id)
-                    ReminderStore.remove(this, reminder.id)
-                    reminders.removeAll { it.id == reminder.id }
-                },
-                onPermissionHelp = { requestAlarmPermissions() },
-                ringtoneLabel = if (chosenRingtoneUri == null) "Device default" else "Custom alarm tone selected",
-                onPickRingtone = { openRingtonePicker() },
-                checkingUpdates = checkingUpdates,
-                updateMessage = updateMessage,
-                updateAvailable = updateDownloadUrl != null,
-                onDownloadUpdate = { updateDownloadUrl?.let { downloadAndInstallUpdate(it) } },
-                onCheckUpdates = { checkForUpdates() }
-            )
+                }
+                authLoading = false
+            }
+
+            if (authLoading) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
+                }
+            } else if (session == null) {
+                DayBellAuthScreen(
+                    busy = authBusy,
+                    message = authMessage,
+                    onSignIn = { email, password ->
+                        authBusy = true
+                        authMessage = ""
+                        lifecycleScope.launch {
+                            try {
+                                val signedIn = withContext(Dispatchers.IO) { DayBellCloud.signIn(this@MainActivity, email, password) }
+                                val loaded = withContext(Dispatchers.IO) {
+                                    val cloudItems = DayBellCloud.loadReminders(signedIn)
+                                    if (cloudItems.isEmpty()) {
+                                        val legacyItems = ReminderStore.all(this@MainActivity)
+                                        legacyItems.forEach { DayBellCloud.saveReminder(signedIn, it) }
+                                        legacyItems
+                                    } else cloudItems
+                                }
+                                ReminderStore.save(this@MainActivity, loaded)
+                                loaded.forEach { AlarmScheduler.schedule(this@MainActivity, it) }
+                                reminders.clear()
+                                reminders.addAll(loaded)
+                                session = signedIn
+                            } catch (error: Exception) {
+                                authMessage = error.message ?: "Sign in failed. Please try again."
+                            } finally { authBusy = false }
+                        }
+                    },
+                    onSignUp = { email, password ->
+                        authBusy = true
+                        authMessage = ""
+                        lifecycleScope.launch {
+                            try {
+                                val result = withContext(Dispatchers.IO) { DayBellCloud.signUp(this@MainActivity, email, password) }
+                                if (result.first == null) {
+                                    authMessage = result.second
+                                } else {
+                                    val signedIn = result.first!!
+                                    val loaded = withContext(Dispatchers.IO) {
+                                        val cloudItems = DayBellCloud.loadReminders(signedIn)
+                                        if (cloudItems.isEmpty()) {
+                                            val legacyItems = ReminderStore.all(this@MainActivity)
+                                            legacyItems.forEach { DayBellCloud.saveReminder(signedIn, it) }
+                                            legacyItems
+                                        } else cloudItems
+                                    }
+                                    ReminderStore.save(this@MainActivity, loaded)
+                                    loaded.forEach { AlarmScheduler.schedule(this@MainActivity, it) }
+                                    reminders.clear()
+                                    reminders.addAll(loaded)
+                                    session = signedIn
+                                }
+                            } catch (error: Exception) {
+                                authMessage = error.message ?: "Account creation failed. Please try again."
+                            } finally { authBusy = false }
+                        }
+                    }
+                )
+            } else {
+                DayBellScreen(
+                    reminders = reminders,
+                    accountEmail = session!!.email,
+                    onSignOut = {
+                        DayBellCloud.signOut(this@MainActivity)
+                        reminders.forEach { AlarmScheduler.cancel(this@MainActivity, it.id) }
+                        reminders.clear()
+                        ReminderStore.save(this@MainActivity, emptyList())
+                        session = null
+                        authMessage = ""
+                    },
+                    onSave = { title, at, daily, snoozeEnabled, snoozeMinutes ->
+                        val reminder = Reminder(UUID.randomUUID().toString(), title, at, daily, snoozeEnabled, snoozeMinutes)
+                        try {
+                            AlarmScheduler.schedule(this@MainActivity, reminder)
+                            ReminderStore.upsert(this@MainActivity, reminder)
+                            reminders.add(reminder)
+                            val activeSession = session
+                            if (activeSession != null) lifecycleScope.launch(Dispatchers.IO) {
+                                try { DayBellCloud.saveReminder(activeSession, reminder) } catch (_: Exception) { }
+                            }
+                            true
+                        } catch (_: SecurityException) {
+                            requestAlarmPermissions()
+                            false
+                        }
+                    },
+                    onDelete = { reminder ->
+                        AlarmScheduler.cancel(this@MainActivity, reminder.id)
+                        ReminderStore.remove(this@MainActivity, reminder.id)
+                        reminders.removeAll { it.id == reminder.id }
+                        val activeSession = session
+                        if (activeSession != null) lifecycleScope.launch(Dispatchers.IO) {
+                            try { DayBellCloud.deleteReminder(activeSession, reminder.id) } catch (_: Exception) { }
+                        }
+                    },
+                    onPermissionHelp = { requestAlarmPermissions() },
+                    ringtoneLabel = if (chosenRingtoneUri == null) "Device default" else "Custom alarm tone selected",
+                    onPickRingtone = { openRingtonePicker() },
+                    checkingUpdates = checkingUpdates,
+                    updateMessage = updateMessage,
+                    updateAvailable = updateDownloadUrl != null,
+                    onDownloadUpdate = { updateDownloadUrl?.let { downloadAndInstallUpdate(it) } },
+                    onCheckUpdates = { checkForUpdates() }
+                )
+            }
         }
     }
 
@@ -268,6 +378,8 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun DayBellScreen(
     reminders: List<Reminder>,
+    accountEmail: String,
+    onSignOut: () -> Unit,
     onSave: (String, Long, Boolean, Boolean, Int) -> Boolean,
     onDelete: (Reminder) -> Unit,
     onPermissionHelp: () -> Unit,
@@ -301,7 +413,12 @@ private fun DayBellScreen(
             ExtendedFloatingActionButton(onClick = { showForm = true }, icon = { Icon(Icons.Default.Add, null) }, text = { Text("New reminder") }, containerColor = teal, contentColor = Color.White)
         }) { padding ->
             Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 18.dp)) {
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(12.dp))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(accountEmail, color = Color.Gray, fontSize = 11.sp, modifier = Modifier.weight(1f))
+                    TextButton(onClick = onSignOut) { Text("Sign out", fontSize = 12.sp) }
+                }
+                Spacer(Modifier.height(8.dp))
                 Card(shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = navy), modifier = Modifier.fillMaxWidth()) {
                     Row(Modifier.padding(22.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
