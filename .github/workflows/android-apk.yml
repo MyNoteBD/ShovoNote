@@ -80,4 +80,4 @@ jobs:
           name: DayBell v1.0.2
           make_latest: true
           overwrite_files: true
-          files: daybell.apk
+          files: android-reminder/app/build/outputs/apk/release/app-release.apk
