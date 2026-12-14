@@ -55,7 +55,7 @@ class AlarmReceiver : BroadcastReceiver() {
         if (repeatDaily) {
             val existing = ReminderStore.all(context).firstOrNull { it.id == id }
             if (existing != null) {
-                val next = existing.copy(triggerAt = AlarmScheduler.nextDaily(System.currentTimeMillis()))
+                val next = existing.copy(triggerAt = AlarmScheduler.nextDaily(existing.triggerAt))
                 ReminderStore.upsert(context, next)
                 AlarmScheduler.schedule(context, next)
             }
