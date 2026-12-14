@@ -50,8 +50,10 @@ class MainActivity : ComponentActivity() {
                         AlarmScheduler.schedule(this, reminder)
                         ReminderStore.upsert(this, reminder)
                         reminders.add(reminder)
+                        true
                     } catch (_: SecurityException) {
                         requestAlarmPermissions()
+                        false
                     }
                 },
                 onDelete = { reminder ->
@@ -82,7 +84,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun DayBellScreen(
     reminders: List<Reminder>,
-    onSave: (String, Long, Boolean) -> Unit,
+    onSave: (String, Long, Boolean) -> Boolean,
     onDelete: (Reminder) -> Unit,
     onPermissionHelp: () -> Unit
 ) {
@@ -188,8 +190,9 @@ private fun DayBellScreen(
                 confirmButton = {
                     TextButton(onClick = {
                         if (title.isNotBlank() && selectedTime > System.currentTimeMillis()) {
-                            onSave(title.trim(), selectedTime, daily)
-                            title = ""; daily = false; showForm = false
+                            if (onSave(title.trim(), selectedTime, daily)) {
+                                title = ""; daily = false; showForm = false
+                            }
                         }
                     }, enabled = title.isNotBlank() && selectedTime > System.currentTimeMillis()) { Text("Save reminder") }
                 },
