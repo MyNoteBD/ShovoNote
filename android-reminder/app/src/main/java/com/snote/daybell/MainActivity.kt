@@ -44,7 +44,7 @@ import java.util.Locale
 import java.util.UUID
 
 class MainActivity : ComponentActivity() {
-    private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> if (granted) requestAlarmPermissions() }
     private var chosenRingtoneUri by mutableStateOf<String?>(null)
     private var checkingUpdates by mutableStateOf(false)
     private var updateMessage by mutableStateOf("")
@@ -60,7 +60,12 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         chosenRingtoneUri = ReminderStore.ringtoneUri(this)
-        if (Build.VERSION.SDK_INT >= 33) notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            requestAlarmPermissions()
+        }
         setContent {
             val reminders = remember { mutableStateListOf<Reminder>().also { it.addAll(ReminderStore.all(this)) } }
             DayBellScreen(
