@@ -7,6 +7,8 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.media.AudioAttributes
+import android.media.RingtoneManager
 import android.os.Build
 
 class AlarmReceiver : BroadcastReceiver() {
@@ -21,12 +23,21 @@ class AlarmReceiver : BroadcastReceiver() {
         val fullScreen = PendingIntent.getActivity(context, id.hashCode(), alarmScreen,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        val channelId = "daybell_alarms"
+        // New channel ID is intentional: Android does not let an app change sound
+        // behavior of a channel that was already created by an earlier app version.
+        val channelId = "daybell_alarms_v2"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val alarmSound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+                ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
+            val audio = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_ALARM)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build()
             val channel = NotificationChannel(channelId, "Alarms", NotificationManager.IMPORTANCE_HIGH).apply {
-                description = "Full-screen reminder alarms"
+                description = "Audible reminder alarms"
                 lockscreenVisibility = Notification.VISIBILITY_PUBLIC
-                setSound(null, null)
+                setSound(alarmSound, audio)
+                enableVibration(true)
             }
             manager.createNotificationChannel(channel)
         }
@@ -37,13 +48,14 @@ class AlarmReceiver : BroadcastReceiver() {
             .setPriority(Notification.PRIORITY_MAX)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setOngoing(true).setAutoCancel(false)
+            .setContentIntent(fullScreen)
             .setFullScreenIntent(fullScreen, true)
             .build()
         manager.notify(id.hashCode(), notification)
         if (repeatDaily) {
             val existing = ReminderStore.all(context).firstOrNull { it.id == id }
             if (existing != null) {
-                val next = existing.copy(triggerAt = AlarmScheduler.nextDaily(existing.triggerAt))
+                val next = existing.copy(triggerAt = AlarmScheduler.nextDaily(System.currentTimeMillis()))
                 ReminderStore.upsert(context, next)
                 AlarmScheduler.schedule(context, next)
             }
