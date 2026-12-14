@@ -69,7 +69,7 @@ export default function PersonalWorkspace({userId,organizationId}:{userId:string
   const addLine=(date:string)=>setData(prev=>({...prev,lines:[...prev.lines,{id:makeId(),date,foodId:"",quantity:1,remarks:""}]}));
   const addCouponCredit=(date:string,couponType:string,amount:number,remarks:string)=>setData(prev=>({...prev,couponCredits:[...prev.couponCredits,{id:makeId(),date,couponType,amount:couponType==="Tea Coupon"?60:couponType==="Milk Coupon"?40:amount,remarks}]}));
   const removeCouponCredit=(id:string)=>setData(prev=>({...prev,couponCredits:prev.couponCredits.filter(item=>item.id!==id)}));
-  const removeLine=(id:string)=>setData(prev=>({...prev,lines:prev.lines.filter(line=>line.id!==id}));
+  const removeLine=(id:string)=>setData(prev=>({...prev,lines:prev.lines.filter(line=>line.id!==id)}));
   const addFood=(e:FormEvent)=>{e.preventDefault();const name=foodName.trim(),price=Number(foodPrice);if(!name||!Number.isFinite(price)||price<0)return;if(data.foods.some(food=>food.name.trim().toLowerCase()===name.toLowerCase())){window.alert("This food already exists. Edit its price in the food list instead of adding it again.");return;}setData(prev=>({...prev,foods:[...prev.foods,{id:makeId(),name,price,unit:foodUnit}]}));setFoodName("");setFoodPrice("");};
   const updateFood=(id:string,field:"name"|"price"|"unit",value:string)=>setData(prev=>({...prev,foods:prev.foods.map(food=>food.id===id?{...food,[field]:field==="price"?Math.max(0,Number(value)||0):value}:food)}));
   const removeFood=(id:string)=>{if(data.lines.some(line=>line.foodId===id)){window.alert("This food is used in a bill. Remove its bill entries first.");return;}setData(prev=>({...prev,foods:prev.foods.filter(food=>food.id!==id)}));};
