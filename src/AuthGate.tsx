@@ -20,7 +20,7 @@ function StartupLoading(){
   return <main className="auth-check-surface" role="status" aria-live="polite"><section className="startup-card"><img className="startup-logo" src="/snote-logo.svg" alt="Snote"/><div className="startup-progress" aria-hidden="true"><span/></div><h1>Snote</h1><p>Preparing your secure workspace</p><small>Securing your session and loading your workspace…</small></section></main>;
 }
 
-export default function AuthGate() {
+export default function AuthGate({initialTab="month"}:{initialTab?:string}={}) {
   const [session,setSession]=useState<any>(null);
   const [profile,setProfile]=useState<Profile|null>(null);
   const [loading,setLoading]=useState(true);
@@ -180,5 +180,5 @@ export default function AuthGate() {
     <button type="button" className="link-button" onClick={()=>void supabase.auth.signOut()}>Sign out</button>
   </section></main>;
 
-  return <Suspense fallback={<StartupLoading />}><App profile={profile}/></Suspense>;
+  return <Suspense fallback={<StartupLoading />}><App profile={profile} initialTab={initialTab}/></Suspense>;
 }
