@@ -8,6 +8,13 @@ import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -39,6 +46,9 @@ import java.util.UUID
 class MainActivity : ComponentActivity() {
     private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
     private var chosenRingtoneUri by mutableStateOf<String?>(null)
+    private var checkingUpdates by mutableStateOf(false)
+    private var updateMessage by mutableStateOf("")
+    private var updateDownloadUrl by mutableStateOf<String?>(null)
     private val ringtonePicker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == RESULT_OK) {
             @Suppress("DEPRECATION")
@@ -74,8 +84,73 @@ class MainActivity : ComponentActivity() {
                 },
                 onPermissionHelp = { requestAlarmPermissions() },
                 ringtoneLabel = if (chosenRingtoneUri == null) "Device default" else "Custom alarm tone selected",
-                onPickRingtone = { openRingtonePicker() }
+                onPickRingtone = { openRingtonePicker() },
+                checkingUpdates = checkingUpdates,
+                updateMessage = updateMessage,
+                updateAvailable = updateDownloadUrl != null,
+                onDownloadUpdate = { updateDownloadUrl?.let { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it))) } },
+                onCheckUpdates = { checkForUpdates() }
             )
+        }
+    }
+
+    private fun checkForUpdates() {
+        if (checkingUpdates) return
+        checkingUpdates = true
+        updateMessage = "Checking for updates…"
+        lifecycleScope.launch {
+            try {
+                val result = withContext(Dispatchers.IO) {
+                    val connection = (URL("https://api.github.com/repos/MyNoteBD/ShovoNote/releases/latest").openConnection() as HttpURLConnection).apply {
+                        requestMethod = "GET"
+                        connectTimeout = 12000
+                        readTimeout = 12000
+                        setRequestProperty("Accept", "application/vnd.github+json")
+                        setRequestProperty("User-Agent", "DayBell-Android")
+                    }
+                    try {
+                        val json = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+                        val latestVersion = json.optString("tag_name").removePrefix("daybell-v").removePrefix("v")
+                        val currentVersion = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
+                        val latestParts = latestVersion.split(".").map { it.toIntOrNull() ?: 0 }
+                        val currentParts = currentVersion.split(".").map { it.toIntOrNull() ?: 0 }
+                        var comparison = 0
+                        for (index in 0 until maxOf(latestParts.size, currentParts.size)) {
+                            val latestPart = latestParts.getOrElse(index) { 0 }
+                            val currentPart = currentParts.getOrElse(index) { 0 }
+                            if (latestPart != currentPart) {
+                                comparison = latestPart.compareTo(currentPart)
+                                break
+                            }
+                        }
+                        val assets = json.optJSONArray("assets")
+                        var apkUrl: String? = null
+                        if (assets != null) {
+                            for (index in 0 until assets.length()) {
+                                val asset = assets.getJSONObject(index)
+                                if (asset.optString("name") == "app-release.apk") {
+                                    apkUrl = asset.optString("browser_download_url")
+                                    break
+                                }
+                            }
+                        }
+                        if (comparison > 0 && !apkUrl.isNullOrBlank()) {
+                            Pair("Update available: v" + latestVersion, apkUrl)
+                        } else {
+                            Pair("You’re using the latest version (v" + currentVersion + ").", null)
+                        }
+                    } finally {
+                        connection.disconnect()
+                    }
+                }
+                updateMessage = result.first
+                updateDownloadUrl = result.second
+            } catch (_: Exception) {
+                updateMessage = "Could not check for updates. Check your internet connection and try again."
+                updateDownloadUrl = null
+            } finally {
+                checkingUpdates = false
+            }
         }
     }
 
@@ -119,7 +194,12 @@ private fun DayBellScreen(
     onDelete: (Reminder) -> Unit,
     onPermissionHelp: () -> Unit,
     ringtoneLabel: String,
-    onPickRingtone: () -> Unit
+    onPickRingtone: () -> Unit,
+    checkingUpdates: Boolean,
+    updateMessage: String,
+    updateAvailable: Boolean,
+    onDownloadUpdate: () -> Unit,
+    onCheckUpdates: () -> Unit
 ) {
     val context = LocalContext.current
     var title by remember { mutableStateOf("") }
@@ -200,6 +280,22 @@ private fun DayBellScreen(
                             }
                         }
                     }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(onClick = onCheckUpdates, enabled = !checkingUpdates) {
+                        if (checkingUpdates) CircularProgressIndicator(Modifier.size(15.dp), strokeWidth = 2.dp)
+                        else Text("Check for updates", fontSize = 12.sp)
+                    }
+                    if (updateAvailable) {
+                        TextButton(onClick = onDownloadUpdate) { Text("Download update", fontSize = 12.sp) }
+                    }
+                }
+                if (updateMessage.isNotBlank()) {
+                    Text(updateMessage, color = Color.Gray, fontSize = 11.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
                 }
                 TextButton(onClick = onPermissionHelp, modifier = Modifier.align(Alignment.CenterHorizontally)) {
                     Text("Alarm permissions & full-screen access", fontSize = 12.sp)
