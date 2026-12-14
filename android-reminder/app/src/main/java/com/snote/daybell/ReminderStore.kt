@@ -21,7 +21,7 @@ object ReminderStore {
             val array = JSONArray(raw)
             (0 until array.length()).map { i ->
                 val item = array.getJSONObject(i)
-                Reminder(item.getString("id"), item.getString("title"), item.getLong("triggerAt"), item.optBoolean("repeatDaily"))
+                Reminder(item.getString("id"), item.getString("title"), item.getLong("triggerAt"), item.optBoolean("repeatDaily"), item.optBoolean("snoozeEnabled", true), item.optInt("snoozeMinutes", 5).coerceIn(1, 60))
             }
         } catch (_: Exception) { emptyList() }
     }
@@ -30,7 +30,8 @@ object ReminderStore {
         val array = JSONArray()
         reminders.forEach { reminder ->
             array.put(JSONObject().put("id", reminder.id).put("title", reminder.title)
-                .put("triggerAt", reminder.triggerAt).put("repeatDaily", reminder.repeatDaily))
+                .put("triggerAt", reminder.triggerAt).put("repeatDaily", reminder.repeatDaily)
+                .put("snoozeEnabled", reminder.snoozeEnabled).put("snoozeMinutes", reminder.snoozeMinutes.coerceIn(1, 60)))
         }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, array.toString()).apply()
     }
