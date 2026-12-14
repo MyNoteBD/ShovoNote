@@ -5,9 +5,10 @@ import { ArrowLeft, Bell, BookOpen, CalendarDays, Check, ChevronRight, NotebookP
 
 type Food = { id:string; name:string; price:number; unit:string };
 type BillLine = { id:string; date:string; foodId:string; quantity:number; remarks:string };
+type CouponCredit = { id:string; date:string; couponType:string; amount:number; remarks:string };
 type Note = { id:string; title:string; body:string; updatedAt:string };
 type Reminder = { id:string; title:string; dueAt:string; done:boolean };
-type PersonalData = { foods:Food[]; lines:BillLine[]; notes:Note[]; reminders:Reminder[] };
+type PersonalData = { foods:Food[]; lines:BillLine[]; couponCredits:CouponCredit[]; notes:Note[]; reminders:Reminder[] };
 const defaultFoods:Food[] = [
   {id:"roti",name:"Roti",price:13,unit:"piece"},
   {id:"daal",name:"Daal",price:20,unit:"serving"},
@@ -16,21 +17,25 @@ const defaultFoods:Food[] = [
 const makeId=()=>Math.random().toString(36).slice(2,10);
 const monthKey=(d:Date)=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");
 const readData=(key:string):PersonalData=>{
-  try{const raw=localStorage.getItem(key);if(raw){const value=JSON.parse(raw);return {foods:Array.isArray(value.foods)?value.foods:defaultFoods,lines:Array.isArray(value.lines)?value.lines:[],notes:Array.isArray(value.notes)?value.notes:[],reminders:Array.isArray(value.reminders)?value.reminders:[]};}}catch{}
-  return {foods:defaultFoods,lines:[],notes:[],reminders:[]};
+  try{const raw=localStorage.getItem(key);if(raw){const value=JSON.parse(raw);return {foods:Array.isArray(value.foods)?value.foods:defaultFoods,lines:Array.isArray(value.lines)?value.lines:[],couponCredits:Array.isArray(value.couponCredits)?value.couponCredits:[],notes:Array.isArray(value.notes)?value.notes:[],reminders:Array.isArray(value.reminders)?value.reminders:[]};}}catch{}
+  return {foods:defaultFoods,lines:[],couponCredits:[],notes:[],reminders:[]};
 };
 const money=(n:number)=>"৳"+n.toLocaleString("en-BD",{maximumFractionDigits:2});
 function daysOf(month:string){const [y,m]=month.split("-").map(Number);return new Date(y,m,0).getDate();}
 
 export default function PersonalWorkspace({userId,organizationId}:{userId:string;organizationId:string}){
   const storageKey="snote:personal:v1:"+organizationId+":"+userId;
-  const [data,setData]=useState<PersonalData>({foods:defaultFoods,lines:[],notes:[],reminders:[]});
+  const [data,setData]=useState<PersonalData>({foods:defaultFoods,lines:[],couponCredits:[],notes:[],reminders:[]});
   const [loaded,setLoaded]=useState(false);
   const [view,setView]=useState<"home"|"notes"|"reminders"|"canteen">("home");
   const [month,setMonth]=useState(monthKey(new Date()));
   const [foodName,setFoodName]=useState("");
   const [foodPrice,setFoodPrice]=useState(""),[foodUnit,setFoodUnit]=useState("serving");
   const [showFoodManager,setShowFoodManager]=useState(false);
+  const [couponDate,setCouponDate]=useState(new Date().toISOString().slice(0,10));
+  const [couponType,setCouponType]=useState("Tea Coupon");
+  const [couponAmount,setCouponAmount]=useState("");
+  const [couponRemarks,setCouponRemarks]=useState("");
   const [noteTitle,setNoteTitle]=useState(""),[noteBody,setNoteBody]=useState("");
   const [reminderTitle,setReminderTitle]=useState(""),[reminderDue,setReminderDue]=useState("");
   const [editingNote,setEditingNote]=useState<string|null>(null);
@@ -40,6 +45,9 @@ export default function PersonalWorkspace({userId,organizationId}:{userId:string
   const monthLines=data.lines.filter(line=>line.date.startsWith(month));
   const lineTotal=(line:BillLine)=>Math.max(0,Number(line.quantity)||0)*(data.foods.find(f=>f.id===line.foodId)?.price||0);
   const monthTotal=monthLines.reduce((sum,line)=>sum+lineTotal(line),0);
+  const monthCredits=data.couponCredits.filter(item=>item.date.startsWith(month));
+  const couponTotal=monthCredits.reduce((sum,item)=>sum+Math.max(0,Number(item.amount)||0),0);
+  const netTotal=monthTotal-couponTotal;
   const open=(next:typeof view)=>setView(next);
   const changeLine=(date:string,id:string,field:"foodId"|"quantity"|"remarks",value:string)=>{
     setData(prev=>{
@@ -49,6 +57,8 @@ export default function PersonalWorkspace({userId,organizationId}:{userId:string
     });
   };
   const addLine=(date:string)=>setData(prev=>({...prev,lines:[...prev.lines,{id:makeId(),date,foodId:"",quantity:1,remarks:""}]}));
+  const addCouponCredit=(e:FormEvent)=>{e.preventDefault();const amount=Number(couponAmount);if(!couponDate||!Number.isFinite(amount)||amount<=0)return;setData(prev=>({...prev,couponCredits:[...prev.couponCredits,{id:makeId(),date:couponDate,couponType,amount,remarks:couponRemarks.trim()}]}));setCouponAmount("");setCouponRemarks("");};
+  const removeCouponCredit=(id:string)=>setData(prev=>({...prev,couponCredits:prev.couponCredits.filter(item=>item.id!==id)}));
   const removeLine=(id:string)=>setData(prev=>({...prev,lines:prev.lines.filter(line=>line.id!==id)}));
   const addFood=(e:FormEvent)=>{e.preventDefault();const name=foodName.trim(),price=Number(foodPrice);if(!name||!Number.isFinite(price)||price<0)return;setData(prev=>({...prev,foods:[...prev.foods,{id:makeId(),name,price,unit:foodUnit}]}));setFoodName("");setFoodPrice("");};
   const updateFood=(id:string,field:"name"|"price"|"unit",value:string)=>setData(prev=>({...prev,foods:prev.foods.map(food=>food.id===id?{...food,[field]:field==="price"?Math.max(0,Number(value)||0):value}:food)}));
@@ -69,12 +79,28 @@ export default function PersonalWorkspace({userId,organizationId}:{userId:string
       <div className="personal-welcome"><BookOpen/><div><b>Your personal space</b><p>More personal accounts and tools can be added here later.</p></div></div>
     </div>}
     {view==="canteen"&&<>
-      <div className="canteen-summary"><div><span>Selected month</span><b>{new Date(month+"-01T00:00:00").toLocaleDateString("en-US",{month:"long",year:"numeric"})}</b></div><div><span>Recorded food entries</span><b>{monthLines.length}</b></div><div className="canteen-grand-total"><span>Monthly total</span><b>{money(monthTotal)}</b></div></div>
-      <div className="canteen-toolbar"><label>Month & Year<input type="month" value={month} onChange={e=>setMonth(e.target.value)}/></label><button className="personal-secondary" onClick={()=>setShowFoodManager(v=>!v)}>{showFoodManager?"Hide food list":"Manage food & prices"}</button><button className="personal-secondary" onClick={()=>window.print()}>Print Bill</button></div>
+      <div className="canteen-summary canteen-summary-wide"><div><span>Food Bill</span><b>{money(monthTotal)}</b></div><div><span>Coupon Deposits / Credits</span><b className="credit-amount">− {money(couponTotal)}</b></div><div className="canteen-grand-total"><span>{netTotal>0?"Net Payable":netTotal<0?"Advance / Refund Balance":"Net Bill"}</span><b>{money(Math.abs(netTotal))}{netTotal<0?" Advance":""}</b></div><div><span>Food Entries</span><b>{monthLines.length}</b></div></div>
+      <div className="canteen-toolbar"><label>Month & Year<input type="month" value={month} onChange={e=>setMonth(e.target.value)}/></label><button className="personal-secondary" onClick={()=>setShowFoodManager(v=>!v)}>{showFoodManager?"Hide food list":"Manage food & prices"}</button><button className="personal-secondary" onClick={()=>window.print()}>Print Bill</button><span className="canteen-net-hint">Food bill − coupon deposits = net bill</span></div>
       {showFoodManager&&<div className="personal-panel food-manager"><div className="personal-panel-title"><div><h2>Food list & prices</h2><p>Set a price once. It fills automatically in the bill.</p></div></div>
         <div className="food-list">{data.foods.map(food=><div className="food-row" key={food.id}><input aria-label="Food name" value={food.name} onChange={e=>updateFood(food.id,"name",e.target.value)}/><label>৳ <input aria-label="Unit price" type="number" min="0" step="0.5" value={food.price} onChange={e=>updateFood(food.id,"price",e.target.value)}/></label><input aria-label="Unit" value={food.unit} onChange={e=>updateFood(food.id,"unit",e.target.value)}/><button title="Remove food" onClick={()=>removeFood(food.id)}><Trash2 size={15}/></button></div>)}</div>
         <form className="add-food-form" onSubmit={addFood}><input placeholder="New food name" value={foodName} onChange={e=>setFoodName(e.target.value)} required/><input type="number" min="0" step="0.5" placeholder="Price ৳" value={foodPrice} onChange={e=>setFoodPrice(e.target.value)} required/><select value={foodUnit} onChange={e=>setFoodUnit(e.target.value)}><option value="piece">piece</option><option value="serving">serving</option><option value="plate">plate</option><option value="cup">cup</option></select><button className="personal-primary"><Plus size={15}/> Add food</button></form>
       </div>}
+      <div className="canteen-side-by-side">
+        <div className="personal-panel coupon-panel">
+          <div className="personal-panel-title"><div><h2>Coupon Deposits / Credits</h2><p>Record coupon money received back. It will be deducted from your food bill.</p></div></div>
+          <form className="coupon-form" onSubmit={addCouponCredit}>
+            <label>Date<input type="date" value={couponDate} onChange={e=>setCouponDate(e.target.value)} required/></label>
+            <label>Coupon Type<select value={couponType} onChange={e=>setCouponType(e.target.value)}><option>Tea Coupon</option><option>Milk Coupon</option><option>Other Coupon</option></select></label>
+            <label>Amount (৳)<input type="number" min="0.01" step="0.01" value={couponAmount} onChange={e=>setCouponAmount(e.target.value)} placeholder="e.g. 60" required/></label>
+            <label>Remarks<input value={couponRemarks} onChange={e=>setCouponRemarks(e.target.value)} placeholder="Optional"/></label>
+            <button className="personal-primary"><Plus size={15}/> Add Credit</button>
+          </form>
+          <div className="coupon-credit-list">
+            {monthCredits.length===0?<p className="personal-empty">No coupon deposits recorded for this month.</p>:monthCredits.map(item=><div className="coupon-credit-row" key={item.id}><div><b>{item.couponType}</b><small>{new Date(item.date+"T00:00:00").toLocaleDateString("en-GB")}{item.remarks?" · "+item.remarks:""}</small></div><strong>+ {money(item.amount)}</strong><button title="Remove credit" onClick={()=>removeCouponCredit(item.id)}><X size={14}/></button></div>)}
+          </div>
+        </div>
+        <div className="personal-panel coupon-explainer"><h2>Net Bill Calculation</h2><div><span>Total Food Bill</span><b>{money(monthTotal)}</b></div><div><span>Tea / Milk Coupon Deposits</span><b className="credit-amount">− {money(couponTotal)}</b></div><div className="coupon-net-line"><span>{netTotal>0?"You need to pay":netTotal<0?"Your advance balance":"Nothing due"}</span><b>{money(Math.abs(netTotal))}</b></div><p>{netTotal<0?"Your coupon deposits are higher than the food bill. The difference is your advance balance.":netTotal>0?"Your coupon deposits have been deducted from the food bill.":"Your bill and coupon deposits are balanced."}</p></div>
+      </div>
       <div className="personal-panel canteen-table-panel"><div className="personal-panel-title"><div><h2>Daily food register</h2><p>Every date of the selected month is listed below.</p></div></div>
         <div className="personal-table-wrap"><table className="canteen-table"><thead><tr><th>Date</th><th>Food</th><th>Quantity</th><th>Unit Price</th><th>Amount</th><th>Remarks</th><th></th></tr></thead><tbody>
           {days.map(date=>{const rows=monthLines.filter(line=>line.date===date);const shown=rows.length?rows:[{id:"new-"+date,date,foodId:"",quantity:1,remarks:""}];return shown.map((line,index)=><tr key={line.id}><td className="canteen-date">{index===0?<><b>{Number(date.slice(8,10))}</b><small>{new Date(date+"T00:00:00").toLocaleDateString("en-US",{weekday:"short"})}</small></>:<span className="same-date">↳</span>}</td><td><select value={line.foodId} onChange={e=>changeLine(date,line.id,"foodId",e.target.value)}><option value="">Select food</option>{data.foods.map(food=><option key={food.id} value={food.id}>{food.name}</option>)}</select></td><td><input className="quantity-input" type="number" min="0" step="0.5" value={line.quantity} onChange={e=>changeLine(date,line.id,"quantity",e.target.value)}/></td><td>{line.foodId?money(data.foods.find(f=>f.id===line.foodId)?.price||0):"—"}</td><td className="amount-cell">{line.foodId?money(lineTotal(line)):"—"}</td><td><input className="remarks-input" value={line.remarks} onChange={e=>changeLine(date,line.id,"remarks",e.target.value)} placeholder="Remarks"/></td><td className="canteen-actions">{rows.length>0&&<button title="Remove entry" onClick={()=>removeLine(line.id)}><X size={14}/></button>}{index===shown.length-1&&<button title="Add another food for this date" onClick={()=>addLine(date)}><Plus size={15}/></button>}</td></tr>);})}
