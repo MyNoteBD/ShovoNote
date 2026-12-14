@@ -2207,3 +2207,54 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 .personal-shortcut{height:34px;padding:0 12px;display:inline-flex;align-items:center;gap:9px;border:1px solid #d8e6dc;border-radius:8px;background:#edf5ef;color:#27583a;font-size:11px;font-weight:800;cursor:pointer;white-space:nowrap}
 .personal-shortcut:hover{background:#e1eee4;border-color:#b9d0bf}
 @media(max-width:650px){.personal-shortcut{height:32px;padding:0 9px;font-size:10px}.header-actions{gap:5px}}
+
+
+/* Canteen bill: wider, side-by-side ledger and coupon reconciliation */
+.personal-workspace{max-width:1840px;padding-left:34px;padding-right:34px}
+.canteen-summary-wide{grid-template-columns:repeat(4,minmax(0,1fr))}
+.canteen-summary-wide>div{min-width:0}
+.canteen-summary .credit-amount,.credit-amount{color:#23734a!important}
+.canteen-summary .canteen-grand-total{background:linear-gradient(135deg,#eaf5ec,#f4faf4);border-color:#cfe2d3}
+.canteen-net-hint{margin-left:auto;color:#728477;font-size:11px;font-weight:650;padding:0 8px 10px}
+.canteen-side-by-side{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(280px,.75fr);gap:14px;margin:0 0 15px;align-items:stretch}
+.coupon-panel,.coupon-explainer{min-width:0}
+.coupon-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:14px 16px 12px}
+.coupon-form label{display:grid;gap:5px;min-width:0;color:#718077;font-size:10px;font-weight:750}
+.coupon-form input,.coupon-form select{height:36px;width:100%;min-width:0;padding:0 9px;border:1px solid #e1e9e2;border-radius:7px;background:#fff;color:#405348;font-size:11px}
+.coupon-form button{align-self:end;min-height:36px}
+.coupon-credit-list{padding:0 16px 10px}
+.coupon-credit-row{display:grid;grid-template-columns:minmax(0,1fr) auto 30px;align-items:center;gap:10px;padding:9px 0;border-top:1px solid #eef2ee}
+.coupon-credit-row>div{min-width:0}
+.coupon-credit-row b{display:block;color:#304838;font-size:11px}
+.coupon-credit-row small{display:block;margin-top:3px;color:#8b988f;font-size:9px;overflow-wrap:anywhere}
+.coupon-credit-row strong{color:#23734a;font-size:12px;font-variant-numeric:tabular-nums}
+.coupon-credit-row button{width:28px;height:28px;display:grid;place-items:center;border:1px solid #e5ece6;border-radius:6px;background:#fff;color:#73857a}
+.coupon-explainer{padding:17px 18px;background:linear-gradient(145deg,#fff,#f7faf7)}
+.coupon-explainer h2{margin:0 0 15px;color:#294333;font-size:14px}
+.coupon-explainer>div{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #eaf0eb;font-size:11px;color:#718077}
+.coupon-explainer>div b{color:#304838;font-size:13px;font-variant-numeric:tabular-nums}
+.coupon-explainer .coupon-net-line{margin-top:5px;border:0;border-radius:8px;padding:12px;background:#eaf4ec;color:#315a3d;font-weight:750}
+.coupon-explainer .coupon-net-line b{color:#1d633a;font-size:18px}
+.coupon-explainer p{margin:11px 0 0;color:#829087;font-size:10px;line-height:1.55}
+.canteen-table-panel{width:100%}
+.canteen-table{min-width:980px}
+.canteen-table th,.canteen-table td{padding-left:14px;padding-right:14px}
+@media(max-width:1100px){
+ .personal-workspace{padding-left:22px;padding-right:22px}
+ .canteen-side-by-side{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:650px){
+ .personal-workspace{padding-left:12px;padding-right:12px}
+ .canteen-summary-wide{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .canteen-summary-wide .canteen-grand-total{grid-column:1/-1}
+ .canteen-net-hint{width:100%;margin:0;padding:0 2px 4px}
+ .coupon-form{grid-template-columns:1fr 1fr;padding:12px}
+ .coupon-form button{grid-column:1/-1;justify-content:center}
+ .coupon-explainer{padding:14px}
+ .canteen-table{min-width:900px}
+}
+@media print{
+ .coupon-form,.coupon-credit-row button,.canteen-net-hint{display:none!important}
+ .canteen-side-by-side{grid-template-columns:1.3fr .7fr;break-inside:avoid}
+ .coupon-panel,.coupon-explainer{border:1px solid #bbb}
+}
