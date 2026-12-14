@@ -67,6 +67,11 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun requestAlarmPermissions() {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+            return
+        }
         if (Build.VERSION.SDK_INT >= 31) {
             val alarm = getSystemService(ALARM_SERVICE) as android.app.AlarmManager
             if (!alarm.canScheduleExactAlarms()) {
@@ -191,7 +196,9 @@ private fun DayBellScreen(
                     TextButton(onClick = {
                         if (title.isNotBlank() && selectedTime > System.currentTimeMillis()) {
                             if (onSave(title.trim(), selectedTime, daily)) {
-                                title = ""; daily = false; showForm = false
+                                title = ""; daily = false
+                                selectedTime = System.currentTimeMillis() + 60 * 60 * 1000L
+                                showForm = false
                             }
                         }
                     }, enabled = title.isNotBlank() && selectedTime > System.currentTimeMillis()) { Text("Save reminder") }
