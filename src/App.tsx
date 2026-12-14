@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode, FormEvent, CSSProperties } from "react";
 import { supabase } from "./supabase";
 // The XLSX compressor is loaded only when an export is requested.
-import type { Profile } from "./AuthGate";\nimport PersonalWorkspace from "./PersonalWorkspace";
+import type { Profile } from "./AuthGate";
+import PersonalWorkspace from "./PersonalWorkspace";
 import {
   LogOut, Users, CalendarDays, Download, RefreshCw, Phone, ChevronLeft,
   ChevronRight, Search, Printer, ClipboardList, Shield, HardDrive, Plus,
@@ -957,7 +958,8 @@ export default function App({profile,initialTab="month"}:{profile:Profile;initia
   }
 
   const tabs=[
-    {id:"profile",label:"Profile",icon:<UserCircle2/>},\n    {id:"personal",label:"Personal",icon:<NotebookPen/>},
+    {id:"profile",label:"Profile",icon:<UserCircle2/>},
+    {id:"personal",label:"Personal",icon:<NotebookPen/>},
     ...(canSeeAll?[{id:"month",label:"Monthly Register",icon:<CalendarDays/>},{id:"year",label:"Annual Calendar",icon:<CalendarCheck/>},{id:"employees",label:"Employee",icon:<Users/>}]:[{id:"mine",label:"My Attendance",icon:<UserRound/>}]),
     ...(!canSeeAll?[{id:"my-leave-history",label:"My Leave History",icon:<ClipboardList/>}]:[]),
     {id:"overtime",label:"OT Entry",icon:<Clock/>},
