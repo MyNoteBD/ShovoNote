@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from "react";
-import { supabase } from "./supabase";\nimport PersonalWorkspace from "./PersonalWorkspace";
+import { supabase } from "./supabase";
+import PersonalWorkspace from "./PersonalWorkspace";
 const App = lazy(()=>import("./App"));
 
 export type Profile = {
