@@ -1,0 +1,200 @@
+package com.snote.daybell
+
+import android.Manifest
+import android.app.DatePickerDialog
+import android.app.TimePickerDialog
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.provider.Settings
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Alarm
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+import java.util.UUID
+
+class MainActivity : ComponentActivity() {
+    private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= 33) notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        setContent {
+            val reminders = remember { mutableStateListOf<Reminder>().also { it.addAll(ReminderStore.all(this)) } }
+            DayBellScreen(
+                reminders = reminders,
+                onSave = { title, at, daily ->
+                    val reminder = Reminder(UUID.randomUUID().toString(), title, at, daily)
+                    try {
+                        ReminderStore.upsert(this, reminder)
+                        AlarmScheduler.schedule(this, reminder)
+                        reminders.add(reminder)
+                    } catch (_: SecurityException) {
+                        requestAlarmPermissions()
+                    }
+                },
+                onDelete = { reminder ->
+                    AlarmScheduler.cancel(this, reminder.id)
+                    ReminderStore.remove(this, reminder.id)
+                    reminders.removeAll { it.id == reminder.id }
+                },
+                onPermissionHelp = { requestAlarmPermissions() }
+            )
+        }
+    }
+
+    private fun requestAlarmPermissions() {
+        if (Build.VERSION.SDK_INT >= 31) {
+            val alarm = getSystemService(ALARM_SERVICE) as android.app.AlarmManager
+            if (!alarm.canScheduleExactAlarms()) {
+                startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:$packageName")))
+                return
+            }
+        }
+        if (Build.VERSION.SDK_INT >= 34 && !getSystemService(android.app.NotificationManager::class.java).canUseFullScreenIntent()) {
+            startActivity(Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:$packageName")))
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DayBellScreen(
+    reminders: List<Reminder>,
+    onSave: (String, Long, Boolean) -> Unit,
+    onDelete: (Reminder) -> Unit,
+    onPermissionHelp: () -> Unit
+) {
+    val context = LocalContext.current
+    var title by remember { mutableStateOf("") }
+    var daily by remember { mutableStateOf(false) }
+    var showForm by remember { mutableStateOf(false) }
+    var selectedTime by remember { mutableLongStateOf(System.currentTimeMillis() + 60 * 60 * 1000L) }
+    val formatter = remember { SimpleDateFormat("EEE, dd MMM · hh:mm a", Locale.getDefault()) }
+    val navy = Color(0xFF10233F)
+    val teal = Color(0xFF16A58A)
+    MaterialTheme(colorScheme = lightColorScheme(primary = teal, secondary = navy, background = Color(0xFFF4F7FB))) {
+        Scaffold(containerColor = Color(0xFFF4F7FB), topBar = {
+            CenterAlignedTopAppBar(title = {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("DAYBELL", fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp, color = navy)
+                    Text("Your time. Never missed.", fontSize = 11.sp, color = Color.Gray)
+                }
+            }, colors = TopAppBarDefaults.centerAlignedTopAppBarColors(containerColor = Color.White))
+        }, floatingActionButton = {
+            ExtendedFloatingActionButton(onClick = { showForm = true }, icon = { Icon(Icons.Default.Add, null) }, text = { Text("New reminder") }, containerColor = teal, contentColor = Color.White)
+        }) { padding ->
+            Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 18.dp)) {
+                Spacer(Modifier.height(20.dp))
+                Card(shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = navy), modifier = Modifier.fillMaxWidth()) {
+                    Row(Modifier.padding(22.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("STAY ON TRACK", color = Color(0xFF9DE6D6), fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                            Spacer(Modifier.height(8.dp))
+                            Text("A reminder that\ngets your attention.", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Bold, lineHeight = 29.sp)
+                            Spacer(Modifier.height(8.dp))
+                            Text("Full-screen alarm • Device alarm ringtone", color = Color(0xFFD3DCE8), fontSize = 12.sp)
+                        }
+                        Icon(Icons.Default.Alarm, null, tint = Color(0xFF9DE6D6), modifier = Modifier.size(54.dp))
+                    }
+                }
+                Spacer(Modifier.height(18.dp))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("YOUR REMINDERS", color = navy, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, modifier = Modifier.weight(1f))
+                    Text("${reminders.size} scheduled", color = Color.Gray, fontSize = 12.sp)
+                }
+                Spacer(Modifier.height(10.dp))
+                if (reminders.isEmpty()) {
+                    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(18.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(26.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Icon(Icons.Default.Alarm, null, tint = teal, modifier = Modifier.size(34.dp))
+                            Spacer(Modifier.height(10.dp))
+                            Text("No reminders yet", color = navy, fontWeight = FontWeight.Bold)
+                            Text("Create your first reminder to get started.", color = Color.Gray, fontSize = 13.sp)
+                        }
+                    }
+                } else {
+                    LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 90.dp)) {
+                        items(reminders.sortedBy { it.triggerAt }, key = { it.id }) { reminder ->
+                            Card(colors = CardDefaults.cardColors(containerColor = Color.White), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+                                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Box(Modifier.size(42.dp).background(Color(0xFFE6F7F2), RoundedCornerShape(13.dp)), contentAlignment = Alignment.Center) {
+                                        Icon(Icons.Default.Alarm, null, tint = teal)
+                                    }
+                                    Spacer(Modifier.width(12.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text(reminder.title, color = navy, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                                        Text(if (reminder.repeatDaily) "Every day · ${formatter.format(Date(reminder.triggerAt))}" else formatter.format(Date(reminder.triggerAt)), color = Color.Gray, fontSize = 12.sp)
+                                    }
+                                    IconButton(onClick = { onDelete(reminder) }) { Icon(Icons.Default.Delete, null, tint = Color(0xFF9B6670)) }
+                                }
+                            }
+                        }
+                    }
+                }
+                TextButton(onClick = onPermissionHelp, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                    Text("Alarm permissions & full-screen access", fontSize = 12.sp)
+                }
+            }
+        }
+        if (showForm) {
+            AlertDialog(
+                onDismissRequest = { showForm = false },
+                title = { Text("Create reminder", color = navy, fontWeight = FontWeight.Bold) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("What should we remind you?") }, singleLine = true)
+                        OutlinedButton(onClick = {
+                            val current = Calendar.getInstance().apply { timeInMillis = selectedTime }
+                            DatePickerDialog(context, { _, year, month, day ->
+                                val updated = Calendar.getInstance().apply { timeInMillis = selectedTime; set(year, month, day) }
+                                selectedTime = updated.timeInMillis
+                            }, current.get(Calendar.YEAR), current.get(Calendar.MONTH), current.get(Calendar.DAY_OF_MONTH)).show()
+                        }, modifier = Modifier.fillMaxWidth()) { Text("Date: ${SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(Date(selectedTime))}") }
+                        OutlinedButton(onClick = {
+                            val current = Calendar.getInstance().apply { timeInMillis = selectedTime }
+                            TimePickerDialog(context, { _, hour, minute ->
+                                val updated = Calendar.getInstance().apply { timeInMillis = selectedTime; set(Calendar.HOUR_OF_DAY, hour); set(Calendar.MINUTE, minute); set(Calendar.SECOND, 0) }
+                                selectedTime = updated.timeInMillis
+                            }, current.get(Calendar.HOUR_OF_DAY), current.get(Calendar.MINUTE), false).show()
+                        }, modifier = Modifier.fillMaxWidth()) { Text("Time: ${SimpleDateFormat("hh:mm a", Locale.getDefault()).format(Date(selectedTime))}") }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Repeat every day", modifier = Modifier.weight(1f), color = navy)
+                            Switch(checked = daily, onCheckedChange = { daily = it })
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        if (title.isNotBlank() && selectedTime > System.currentTimeMillis()) {
+                            onSave(title.trim(), selectedTime, daily)
+                            title = ""; daily = false; showForm = false
+                        }
+                    }, enabled = title.isNotBlank() && selectedTime > System.currentTimeMillis()) { Text("Save reminder") }
+                },
+                dismissButton = { TextButton(onClick = { showForm = false }) { Text("Cancel") } }
+            )
+        }
+    }
+}
