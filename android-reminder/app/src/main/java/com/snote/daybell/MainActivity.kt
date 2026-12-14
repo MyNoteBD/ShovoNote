@@ -55,8 +55,8 @@ class MainActivity : ComponentActivity() {
             val reminders = remember { mutableStateListOf<Reminder>().also { it.addAll(ReminderStore.all(this)) } }
             DayBellScreen(
                 reminders = reminders,
-                onSave = { title, at, daily ->
-                    val reminder = Reminder(UUID.randomUUID().toString(), title, at, daily)
+                onSave = { title, at, daily, snoozeEnabled, snoozeMinutes ->
+                    val reminder = Reminder(UUID.randomUUID().toString(), title, at, daily, snoozeEnabled, snoozeMinutes)
                     try {
                         AlarmScheduler.schedule(this, reminder)
                         ReminderStore.upsert(this, reminder)
@@ -115,7 +115,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun DayBellScreen(
     reminders: List<Reminder>,
-    onSave: (String, Long, Boolean) -> Boolean,
+    onSave: (String, Long, Boolean, Boolean, Int) -> Boolean,
     onDelete: (Reminder) -> Unit,
     onPermissionHelp: () -> Unit,
     ringtoneLabel: String,
@@ -124,6 +124,8 @@ private fun DayBellScreen(
     val context = LocalContext.current
     var title by remember { mutableStateOf("") }
     var daily by remember { mutableStateOf(false) }
+    var snoozeEnabled by remember { mutableStateOf(true) }
+    var snoozeMinutes by remember { mutableIntStateOf(5) }
     var showForm by remember { mutableStateOf(false) }
     var selectedTime by remember { mutableLongStateOf(System.currentTimeMillis() + 60 * 60 * 1000L) }
     val formatter = remember { SimpleDateFormat("EEE, dd MMM · hh:mm a", Locale.getDefault()) }
@@ -191,6 +193,7 @@ private fun DayBellScreen(
                                     Column(Modifier.weight(1f)) {
                                         Text(reminder.title, color = navy, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
                                         Text(if (reminder.repeatDaily) "Every day · ${formatter.format(Date(reminder.triggerAt))}" else formatter.format(Date(reminder.triggerAt)), color = Color.Gray, fontSize = 12.sp)
+                                        Text(if (reminder.snoozeEnabled) "Snooze · ${reminder.snoozeMinutes} min" else "Snooze off", color = teal, fontSize = 11.sp)
                                     }
                                     IconButton(onClick = { onDelete(reminder) }) { Icon(Icons.Default.Delete, null, tint = Color(0xFF9B6670)) }
                                 }
@@ -228,13 +231,30 @@ private fun DayBellScreen(
                             Text("Repeat every day", modifier = Modifier.weight(1f), color = navy)
                             Switch(checked = daily, onCheckedChange = { daily = it })
                         }
+                        Divider(color = Color(0xFFE8EDF3))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("Enable snooze", color = navy, fontWeight = FontWeight.SemiBold)
+                                Text("Allow this alarm to be snoozed", color = Color.Gray, fontSize = 11.sp)
+                            }
+                            Switch(checked = snoozeEnabled, onCheckedChange = { snoozeEnabled = it })
+                        }
+                        if (snoozeEnabled) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center, modifier = Modifier.fillMaxWidth()) {
+                                Text("Snooze duration", color = navy, modifier = Modifier.weight(1f))
+                                OutlinedButton(onClick = { snoozeMinutes = (snoozeMinutes - 1).coerceAtLeast(1) }, enabled = snoozeMinutes > 1, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)) { Text("−") }
+                                Text("$snoozeMinutes min", color = navy, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 14.dp))
+                                OutlinedButton(onClick = { snoozeMinutes = (snoozeMinutes + 1).coerceAtMost(60) }, enabled = snoozeMinutes < 60, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)) { Text("+") }
+                            }
+                            Text("Choose from 1 to 60 minutes", color = Color.Gray, fontSize = 11.sp)
+                        }
                     }
                 },
                 confirmButton = {
                     TextButton(onClick = {
                         if (title.isNotBlank() && selectedTime > System.currentTimeMillis()) {
-                            if (onSave(title.trim(), selectedTime, daily)) {
-                                title = ""; daily = false
+                            if (onSave(title.trim(), selectedTime, daily, snoozeEnabled, snoozeMinutes)) {
+                                title = ""; daily = false; snoozeEnabled = true; snoozeMinutes = 5
                                 selectedTime = System.currentTimeMillis() + 60 * 60 * 1000L
                                 showForm = false
                             }
