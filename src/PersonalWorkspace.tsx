@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { ArrowLeft, Bell, BookOpen, CalendarDays, Check, ChevronRight, NotebookPen, Plus, Trash2, Utensils, X } from "lucide-react";
 
 type Food = { id:string; name:string; price:number; unit:string };
-type BillLine = { id:string; date:string; foodId:string; quantity:number; remarks:string };
+type BillLine = { id:string; date:string; foodId:string; quantity:number; remarks:string; unitPrice?:number };
 type CouponCredit = { id:string; date:string; couponType:string; amount:number; remarks:string };
 type Note = { id:string; title:string; body:string; updatedAt:string };
 type Reminder = { id:string; title:string; dueAt:string; done:boolean };
@@ -23,7 +23,7 @@ const readData=(key:string):PersonalData=>{
 const money=(n:number)=>"৳"+n.toLocaleString("en-BD",{maximumFractionDigits:2});
 function DailyCouponEntry({date,credits,onAdd,onRemove}:{date:string;credits:CouponCredit[];onAdd:(date:string,type:string,amount:number,remarks:string)=>void;onRemove:(id:string)=>void}){
   const [type,setType]=useState("Tea Coupon"),[amount,setAmount]=useState(""),[remarks,setRemarks]=useState("");
-  const submit=(e:FormEvent)=>{e.preventDefault();const value=Number(amount);if(!Number.isFinite(value)||value<=0)return;onAdd(date,type,value,remarks.trim());setAmount("");setRemarks("");};
+  const submit=(e:FormEvent)=>{e.preventDefault();const value=type==="Tea Coupon"?60:type==="Milk Coupon"?40:Number(amount);if(!Number.isFinite(value)||value<=0)return;onAdd(date,type,value,remarks.trim());setAmount("");setRemarks("");};
   return <div className="daily-coupon-entry">
     <div className="daily-coupon-existing">{credits.map(item=><span className="daily-coupon-chip" key={item.id}><b>{item.couponType}</b> + {money(item.amount)}{item.remarks&&<small>{item.remarks}</small>}<button type="button" title="Remove coupon entry" onClick={()=>onRemove(item.id)}><X size={12}/></button></span>)}{!credits.length&&<span className="daily-coupon-empty">No coupon</span>}</div>
     <form className="daily-coupon-form" onSubmit={submit}>
@@ -56,7 +56,7 @@ export default function PersonalWorkspace({userId,organizationId}:{userId:string
   useEffect(()=>{if(loaded)localStorage.setItem(storageKey,JSON.stringify(data));},[data,loaded,storageKey]);
   const days=useMemo(()=>Array.from({length:daysOf(month)},(_,i)=>month+"-"+String(i+1).padStart(2,"0")),[month]);
   const monthLines=data.lines.filter(line=>line.date.startsWith(month));
-  const lineTotal=(line:BillLine)=>Math.max(0,Number(line.quantity)||0)*(data.foods.find(f=>f.id===line.foodId)?.price||0);
+  const lineTotal=(line:BillLine)=>Math.max(0,Number(line.quantity)||0)*(line.unitPrice??(data.foods.find(f=>f.id===line.foodId)?.price||0));
   const monthTotal=monthLines.reduce((sum,line)=>sum+lineTotal(line),0);
   const monthCredits=data.couponCredits.filter(item=>item.date.startsWith(month));
   const couponTotal=monthCredits.reduce((sum,item)=>sum+Math.max(0,Number(item.amount)||0),0);
@@ -65,15 +65,16 @@ export default function PersonalWorkspace({userId,organizationId}:{userId:string
   const changeLine=(date:string,id:string,field:"foodId"|"quantity"|"remarks",value:string)=>{
     setData(prev=>{
       const exists=prev.lines.some(line=>line.id===id);
-      const base=exists?prev.lines.map(line=>line.id===id?{...line,[field]:field==="quantity"?Math.max(0,Number(value)||0):value}:line):[...prev.lines,{id,date,foodId:field==="foodId"?value:"",quantity:field==="quantity"?Math.max(0,Number(value)||1):1,remarks:field==="remarks"?value:""}];
+      const selected=prev.foods.find(food=>food.id===value);
+      const base=exists?prev.lines.map(line=>line.id===id?{...line,[field]:field==="quantity"?Math.max(0,Number(value)||0):value,...(field==="foodId"?{unitPrice:selected?.price??0}:{})}:line):[...prev.lines,{id,date,foodId:field==="foodId"?value:"",quantity:field==="quantity"?Math.max(0,Number(value)||1):1,remarks:field==="remarks"?value:"",unitPrice:field==="foodId"?(selected?.price??0):undefined}];
       return {...prev,lines:base};
     });
   };
   const addLine=(date:string)=>setData(prev=>({...prev,lines:[...prev.lines,{id:makeId(),date,foodId:"",quantity:1,remarks:""}]}));
-  const addCouponCredit=(date:string,couponType:string,amount:number,remarks:string)=>setData(prev=>({...prev,couponCredits:[...prev.couponCredits,{id:makeId(),date,couponType,amount,remarks}]}));
+  const addCouponCredit=(date:string,couponType:string,amount:number,remarks:string)=>setData(prev=>({...prev,couponCredits:[...prev.couponCredits,{id:makeId(),date,couponType,amount:couponType==="Tea Coupon"?60:couponType==="Milk Coupon"?40:amount,remarks}]}));
   const removeCouponCredit=(id:string)=>setData(prev=>({...prev,couponCredits:prev.couponCredits.filter(item=>item.id!==id)}));
   const removeLine=(id:string)=>setData(prev=>({...prev,lines:prev.lines.filter(line=>line.id!==id)}));
-  const addFood=(e:FormEvent)=>{e.preventDefault();const name=foodName.trim(),price=Number(foodPrice);if(!name||!Number.isFinite(price)||price<0)return;setData(prev=>({...prev,foods:[...prev.foods,{id:makeId(),name,price,unit:foodUnit}]}));setFoodName("");setFoodPrice("");};
+  const addFood=(e:FormEvent)=>{e.preventDefault();const name=foodName.trim(),price=Number(foodPrice);if(!name||!Number.isFinite(price)||price<0)return;if(data.foods.some(food=>food.name.trim().toLowerCase()===name.toLowerCase())){window.alert("This food already exists. Edit its price in the food list instead of adding it again.");return;}setData(prev=>({...prev,foods:[...prev.foods,{id:makeId(),name,price,unit:foodUnit}]}));setFoodName("");setFoodPrice("");};
   const updateFood=(id:string,field:"name"|"price"|"unit",value:string)=>setData(prev=>({...prev,foods:prev.foods.map(food=>food.id===id?{...food,[field]:field==="price"?Math.max(0,Number(value)||0):value}:food)}));
   const removeFood=(id:string)=>{if(data.lines.some(line=>line.foodId===id)){window.alert("This food is used in a bill. Remove its bill entries first.");return;}setData(prev=>({...prev,foods:prev.foods.filter(food=>food.id!==id)}));};
   const saveNote=(e:FormEvent)=>{e.preventDefault();if(!noteTitle.trim())return;setData(prev=>({...prev,notes:editingNote?prev.notes.map(n=>n.id===editingNote?{...n,title:noteTitle.trim(),body:noteBody,updatedAt:new Date().toISOString()}:n):[{id:makeId(),title:noteTitle.trim(),body:noteBody,updatedAt:new Date().toISOString()},...prev.notes]}));setNoteTitle("");setNoteBody("");setEditingNote(null);};
@@ -100,7 +101,7 @@ export default function PersonalWorkspace({userId,organizationId}:{userId:string
       </div>}
       <div className="personal-panel canteen-table-panel"><div className="personal-panel-title"><div><h2>Daily food & coupon register</h2><p>Enter food and coupon deposits together under the same date.</p></div></div>
         <div className="personal-table-wrap"><table className="canteen-table"><thead><tr><th>Date</th><th>Food</th><th>Quantity</th><th>Unit Price</th><th>Amount</th><th>Remarks</th><th></th></tr></thead><tbody>
-          {days.map(date=>{const rows=monthLines.filter(line=>line.date===date);const shown=rows.length?rows:[{id:"new-"+date,date,foodId:"",quantity:1,remarks:""}];const dayCoupons=monthCredits.filter(item=>item.date===date);return <>{shown.map((line,index)=><tr key={line.id}><td className="canteen-date">{index===0?<><b>{Number(date.slice(8,10))}</b><small>{new Date(date+"T00:00:00").toLocaleDateString("en-US",{weekday:"short"})}</small></>:<span className="same-date">↳</span>}</td><td><select value={line.foodId} onChange={e=>changeLine(date,line.id,"foodId",e.target.value)}><option value="">Select food</option>{data.foods.map(food=><option key={food.id} value={food.id}>{food.name}</option>)}</select></td><td><input className="quantity-input" type="number" min="0" step="0.5" value={line.quantity} onChange={e=>changeLine(date,line.id,"quantity",e.target.value)}/></td><td>{line.foodId?money(data.foods.find(f=>f.id===line.foodId)?.price||0):"—"}</td><td className="amount-cell">{line.foodId?money(lineTotal(line)):"—"}</td><td><input className="remarks-input" value={line.remarks} onChange={e=>changeLine(date,line.id,"remarks",e.target.value)} placeholder="Remarks"/></td><td className="canteen-actions">{rows.length>0&&<button title="Remove entry" onClick={()=>removeLine(line.id)}><X size={14}/></button>}{index===shown.length-1&&<button title="Add another food for this date" onClick={()=>addLine(date)}><Plus size={15}/></button>}</td></tr>)}<tr key={"coupon-"+date} className="daily-coupon-row"><td colSpan={7}><div className="daily-coupon-label">Daily Coupon Entry · {Number(date.slice(8,10))} {new Date(date+"T00:00:00").toLocaleDateString("en-US",{month:"short"})}</div><DailyCouponEntry date={date} credits={dayCoupons} onAdd={addCouponCredit} onRemove={removeCouponCredit}/></td></tr></>;})}
+          {days.map(date=>{const rows=monthLines.filter(line=>line.date===date);const shown=rows.length?rows:[{id:"new-"+date,date,foodId:"",quantity:1,remarks:""}];const dayCoupons=monthCredits.filter(item=>item.date===date);return <>{shown.map((line,index)=><tr key={line.id}><td className="canteen-date">{index===0?<><b>{Number(date.slice(8,10))}</b><small>{new Date(date+"T00:00:00").toLocaleDateString("en-US",{weekday:"short"})}</small></>:<span className="same-date">↳</span>}</td><td><select value={line.foodId} onChange={e=>changeLine(date,line.id,"foodId",e.target.value)}><option value="">Select food</option>{data.foods.map(food=><option key={food.id} value={food.id}>{food.name}</option>)}</select></td><td><input className="quantity-input" type="number" min="0" step="0.5" value={line.quantity} onChange={e=>changeLine(date,line.id,"quantity",e.target.value)}/></td><td>{line.foodId?money(line.unitPrice??(data.foods.find(f=>f.id===line.foodId)?.price||0)):"—"}</td><td className="amount-cell">{line.foodId?money(lineTotal(line)):"—"}</td><td><input className="remarks-input" value={line.remarks} onChange={e=>changeLine(date,line.id,"remarks",e.target.value)} placeholder="Remarks"/></td><td className="canteen-actions">{rows.length>0&&<button title="Remove entry" onClick={()=>removeLine(line.id)}><X size={14}/></button>}{index===shown.length-1&&<button title="Add another food for this date" onClick={()=>addLine(date)}><Plus size={15}/></button>}</td></tr>)}<tr key={"coupon-"+date} className="daily-coupon-row"><td colSpan={7}><div className="daily-coupon-label">Daily Coupon Entry · {Number(date.slice(8,10))} {new Date(date+"T00:00:00").toLocaleDateString("en-US",{month:"short"})}</div><DailyCouponEntry date={date} credits={dayCoupons} onAdd={addCouponCredit} onRemove={removeCouponCredit}/></td></tr></>;})}
         </tbody></table></div>
       </div>
     </>}
