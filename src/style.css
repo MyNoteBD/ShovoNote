@@ -2000,7 +2000,7 @@ button:disabled{cursor:not-allowed;opacity:.55}
 .topbar .brand-logo{max-height:66px;object-fit:contain}
 .topbar .brand-caption p{font-size:12px;line-height:1.55;color:#64796d}
 .top-navigation{
-  position:sticky;top:8px;z-index:12;
+  position:static;top:auto;z-index:auto;
   background:rgba(246,250,247,.94);backdrop-filter:blur(12px);
   border-color:#d8e5dc;box-shadow:0 5px 18px #183b2b08;
   padding:7px;gap:5px;
