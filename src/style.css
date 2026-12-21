@@ -2392,38 +2392,6 @@ table tbody tr:nth-child(even) td:not(.st-P):not(.st-A):not(.st-H):not(.st-W-O):
   *,*::before,*::after{transition:none!important}
 }
 
-/* Monthly register: fit all calendar dates across a normal desktop viewport without shrinking text. */
-.register-zoom-control{display:none!important}
-.register-table-wrap{width:100%!important;max-width:100%!important;overflow-x:hidden!important;overflow-y:auto!important}
-.register-table-wrap table{width:100%!important;min-width:0!important;table-layout:fixed!important;font-size:10px!important}
-.register-table-wrap table thead th,
-.register-table-wrap table tbody td{padding:3px 1px!important;}
-.register-table-wrap table thead th:first-child,
-.register-table-wrap table tbody td:first-child{width:48px!important;min-width:48px!important;max-width:48px!important;left:0!important}
-.register-table-wrap table thead th:nth-child(2),
-.register-table-wrap table tbody td:nth-child(2){width:112px!important;min-width:112px!important;max-width:112px!important;left:48px!important;text-align:left!important}
-.register-table-wrap table thead th:nth-child(n+3):nth-child(-n+33),
-.register-table-wrap table tbody td:nth-child(n+3):nth-child(-n+33){width:calc((100% - 48px - 112px - 118px)/31)!important;min-width:0!important;max-width:none!important}
-.register-table-wrap table thead th:nth-child(n+3):nth-child(-n+33) .weekday-head{font-size:7px!important;line-height:1!important;margin:0 0 2px!important;white-space:nowrap!important}
-.register-table-wrap table thead th:nth-child(n+3):nth-child(-n+33) b{font-size:10px!important}
-.register-table-wrap table thead th:nth-child(34),.register-table-wrap table tbody td:nth-child(34){width:58px!important;min-width:58px!important}
-.register-table-wrap table thead th:nth-child(35),.register-table-wrap table tbody td:nth-child(35){width:60px!important;min-width:60px!important}
-.register-table-wrap table tbody td:first-child{font-size:11px!important;line-height:1.1!important}
-.register-table-wrap table tbody td.name-cell{font-size:10px!important;line-height:1.12!important;overflow-wrap:anywhere!important}
-.register-table-wrap table tbody td.name-cell small{font-size:7px!important;line-height:1.05!important}
-.register-table-wrap .status-read,.register-table-wrap td .status{width:100%!important;min-width:0!important;max-width:100%!important;min-height:25px!important;height:25px!important;padding:2px 0!important;font-size:8px!important;line-height:1!important;border-radius:5px!important}
-.register-table-wrap .status-approval-wrap{width:100%!important;min-width:0!important;max-width:100%!important;flex-basis:auto!important}
-.register-table-wrap .status-approval-wrap>.status-read,.register-table-wrap .status-approval-wrap>select.status{width:100%!important;min-width:0!important;max-width:100%!important;flex-basis:auto!important}
-.register-table-wrap .status-approval-wrap>.leave-proof-mark{width:100%!important;min-width:0!important}
-@media(max-width:1100px){
- .register-table-wrap{overflow-x:auto!important}
- .register-table-wrap table{min-width:1050px!important;table-layout:fixed!important}
-}
-@media(max-width:650px){
- .register-table-wrap{overflow-x:auto!important}
- .register-table-wrap table{min-width:1050px!important}
-}
-
 /* SNote refined interface layer — visual-only; preserve all page geometry and workflows. */
 :root{
   --ui-ink:#172f43;
@@ -2538,3 +2506,28 @@ input:focus,select:focus,textarea:focus{
   *,*::before,*::after{transition:none!important}
 }
 
+
+/* App navigation: compact top-left menu; no horizontal frozen navigation strip. */
+.topbar{position:relative;justify-content:flex-start;gap:16px}
+.menu-toggle{flex:0 0 auto;background:#eaf2f6!important;color:#176783!important;border:1px solid #d5e4eb!important;font-weight:750}
+.menu-toggle:hover{background:#dcecf2!important}
+.menu-backdrop{position:fixed;inset:0;z-index:49;border:0!important;border-radius:0!important;padding:0!important;background:rgba(16,39,55,.32)!important}
+.app-menu{position:fixed;top:14px;left:14px;z-index:50;width:min(330px,calc(100vw - 28px));max-height:calc(100vh - 28px);overflow:auto;padding:12px;background:#fff;border:1px solid #dce6ed;border-radius:16px;box-shadow:0 18px 55px rgba(15,43,60,.22);display:grid;gap:5px}
+.app-menu-heading{display:flex;align-items:center;justify-content:space-between;padding:4px 5px 10px;color:#173f56;border-bottom:1px solid #e8eef2;margin-bottom:4px}
+.app-menu-heading button{padding:6px;border:0;background:transparent}
+.app-menu>button{width:100%;justify-content:flex-start;background:transparent;border:0;color:#496273;padding:11px 12px;border-radius:9px;font-weight:650}
+.app-menu>button svg{width:17px;height:17px}
+.app-menu>button:hover{background:#f0f6f8;color:#176783}
+.app-menu>button.active{background:#176783;color:#fff}
+.cl-exhausted-badge{display:inline-flex;align-items:center;margin-left:7px;padding:2px 6px;border-radius:5px;background:#fee8e7;border:1px solid #f2c7c5;color:#ad3030;font-size:10px;font-weight:800;white-space:nowrap;vertical-align:middle}
+.leave-dashboard-summary{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin:16px 0}
+.leave-dashboard-summary>div{padding:12px;border:1px solid #dce6ed;border-radius:11px;background:#f7fafc}
+.leave-dashboard-summary span,.leave-dashboard-summary b{display:block}
+.leave-dashboard-summary span{font-size:11px;color:#65798a}
+.leave-dashboard-summary b{margin-top:5px;font-size:19px;color:#155b76}
+.leave-dashboard-summary .danger-number,.leave-balance-empty{color:#ad3030!important}
+.leave-balance-empty{font-weight:800;background:#fff1f0}
+.leave-dashboard-table-wrap table{min-width:950px}
+.leave-dashboard-table-wrap td.name-cell{min-width:190px}
+@media(max-width:900px){.leave-dashboard-summary{grid-template-columns:repeat(3,minmax(0,1fr))}.topbar{flex-wrap:wrap}}
+@media(max-width:560px){.leave-dashboard-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.topbar .header-actions{width:100%;justify-content:flex-start;flex-wrap:wrap}}
