@@ -290,7 +290,8 @@ export default function App({profile,initialTab="month"}:{profile:Profile;initia
       const counts:Record<string,number>={};
       let dayTotal=0;
       for(const item of items){counts[item.status]=(counts[item.status]||0)+1;dayTotal+=leaveDayValue(item.status);}
-      const casualHours=casualLeaveHours(clEligibleRecords(emp,items));\n      return [{employee:emp,items,counts,dayTotal,casualHours}];
+      const casualHours=casualLeaveHours(clEligibleRecords(emp,items));
+      return [{employee:emp,items,counts,dayTotal,casualHours}];
     });
   },[leaveReportAttendance,employees,leaveReportStart,leaveReportEnd]);
   const leaveReportTotals=useMemo(()=>leaveReportRows.reduce((sum,row)=>({
@@ -741,9 +742,9 @@ export default function App({profile,initialTab="month"}:{profile:Profile;initia
         '<td class="total">'+formatDays(present)+'</td><td class="total">'+casual+'</td><td class="total">'+official+'</td><td class="total">'+sick+'</td><td class="total">'+otherLeave+'</td><td class="total">'+formatDays(absent)+'</td><td class="total">'+duty+'</td><td class="total">'+ot+'</td></tr>';
     }).join("");
     const dailyPresent=days.map(d=>{const date=dateKey(new Date(year,month.getMonth(),d));return '<td class="mark total">'+formatDays(roster.reduce((sum,emp)=>sum+presentDayValue(lookup.get(emp.id+"|"+date)?.status||""),0))+'</td>';}).join("");
-    const grandRecords=roster.flatMap(emp=>clEligibleRecords(emp,days.map(d=>({status:lookup.get(emp.id+"|"+dateKey(new Date(year,month.getMonth(),d)))?.status||""})))) ;
+    const grandRecords=roster.flatMap(emp=>days.map(d=>({status:lookup.get(emp.id+"|"+dateKey(new Date(year,month.getMonth(),d)))?.status||""})));
     const grandPresent=grandRecords.reduce((sum,x)=>sum+presentDayValue(x.status),0);
-    const grandCasual=formatLeaveUnits(casualLeaveHours(grandRecords));
+    const grandCasual=formatLeaveUnits(roster.reduce((sum,emp)=>sum+casualLeaveHours(clEligibleRecords(emp,attendance.filter(a=>a.employee_id===emp.id&&a.attendance_date>=first&&a.attendance_date<=last))),0));
     const grandOfficial=formatLeaveUnits(officialLeaveHours(grandRecords));
     const grandSick=formatLeaveUnits(sickLeaveHours(grandRecords));
     const grandOther=formatLeaveUnits(otherLeaveHours(grandRecords));
@@ -786,6 +787,7 @@ export default function App({profile,initialTab="month"}:{profile:Profile;initia
       if(rowIndex+1===totalRowIndex){
         if(colIndex===0)return '<c r="'+cellRef+'" t="inlineStr"><is><t>GRAND TOTAL</t></is></c>';
         if(colIndex<3)return '<c r="'+cellRef+'"/>';
+        if(colIndex===4+days.length){const total=roster.reduce((sum,emp)=>sum+casualLeaveHours(clEligibleRecords(emp,attendance.filter(a=>a.employee_id===emp.id&&a.attendance_date>=first&&a.attendance_date<=last))),0);return '<c r="'+cellRef+'" t="inlineStr"><is><t>'+xmlEscape(formatLeaveUnits(total))+'</t></is></c>';}
         const column=columnName(colIndex+1);
         const formula=colIndex<3+days.length
           ? 'COUNTIF('+column+employeeFirstRow+':'+column+employeeLastRow+',\"P\")+COUNTIF('+column+employeeFirstRow+':'+column+employeeLastRow+',\"P1\")+COUNTIF('+column+employeeFirstRow+':'+column+employeeLastRow+',\"P2\")+0.5*(COUNTIF('+column+employeeFirstRow+':'+column+employeeLastRow+',\"A2\")+COUNTIF('+column+employeeFirstRow+':'+column+employeeLastRow+',\"C/L2\")+COUNTIF('+column+employeeFirstRow+':'+column+employeeLastRow+',\"O/L2\")+COUNTIF('+column+employeeFirstRow+':'+column+employeeLastRow+',\"S/L2\")+COUNTIF('+column+employeeFirstRow+':'+column+employeeLastRow+',\"H/L\")+COUNTIF('+column+employeeFirstRow+':'+column+employeeLastRow+',\"LL/2\"))'
