@@ -2581,11 +2581,13 @@ input:focus,select:focus,textarea:focus{
 .leave-dashboard-table-wrap th:nth-child(6),
 .leave-dashboard-table-wrap td:nth-child(6),
 .leave-dashboard-table-wrap th:nth-child(7),
-.leave-dashboard-table-wrap td:nth-child(7){min-width:135px}
+.leave-dashboard-table-wrap td:nth-child(7),
 .leave-dashboard-table-wrap th:nth-child(8),
-.leave-dashboard-table-wrap td:nth-child(8){min-width:110px}
+.leave-dashboard-table-wrap td:nth-child(8){min-width:135px}
 .leave-dashboard-table-wrap th:nth-child(9),
-.leave-dashboard-table-wrap td:nth-child(9){min-width:180px}
+.leave-dashboard-table-wrap td:nth-child(9){min-width:110px}
+.leave-dashboard-table-wrap th:nth-child(10),
+.leave-dashboard-table-wrap td:nth-child(10){min-width:180px}
 .leave-dashboard-table-wrap td.name-cell{
   min-width:230px!important;
   white-space:normal!important;
