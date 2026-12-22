@@ -358,7 +358,7 @@ export default function App({profile,initialTab="month"}:{profile:Profile;initia
       return {rows,error:null};
     };
     let tasks;try{tasks=await Promise.all([
-      supabase.from("employees").select("id,employee_code,full_name,department,designation,email,phone,joining_date,emergency_contact,is_active").order("employee_code"),
+      supabase.from("employees").select("id,employee_code,full_name,department,designation,email,phone,joining_date,emergency_contact,employment_status,permanent_effective_date,permanent_year_cl_allowance_days,is_active").order("employee_code"),
       fetchPaged<Attendance>("attendance","id,employee_id,attendance_date,status,note","attendance_date"),
       fetchPaged<DailyNote>("attendance_daily_notes","id,employee_id,note_date,note","note_date"),
       fetchPaged<OvertimeEntry>("overtime_entries","id,employee_id,overtime_date,hours","overtime_date"),
