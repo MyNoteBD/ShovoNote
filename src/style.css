@@ -2603,3 +2603,24 @@ input:focus,select:focus,textarea:focus{
 @media(max-width:900px){
   .leave-dashboard-table-wrap table{min-width:1280px!important}
 }
+
+/* Annual leave quick filters and Control No. lookup */
+.leave-dashboard-summary{grid-template-columns:repeat(auto-fit,minmax(145px,1fr))}
+.leave-dashboard-summary>div,.leave-dashboard-summary>.leave-summary-card{min-width:0;min-height:92px}
+.leave-dashboard-summary>.leave-summary-card{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:5px;text-align:left;width:100%;padding:14px 16px;background:#fff;border:1px solid #e2eae5;border-radius:13px;box-shadow:0 4px 16px #183b2b06;white-space:normal}
+.leave-dashboard-summary>.leave-summary-card span{font-size:12px;color:#718078}
+.leave-dashboard-summary>.leave-summary-card b{font-size:23px;color:#203d32}
+.leave-dashboard-summary>.leave-summary-card b.danger-number{color:#b33d32}
+.leave-dashboard-summary>.leave-summary-card b.success-number{color:#176b50}
+.leave-dashboard-summary>.leave-summary-card small{font-size:10px;color:#7c8982}
+.leave-dashboard-summary>.leave-summary-card:hover{border-color:#9fc9b0;transform:translateY(-1px)}
+.leave-dashboard-summary>.leave-summary-card.selected{border-color:#176b50;box-shadow:0 0 0 2px #176b501c;background:#f3faf5}
+.leave-dashboard-list-tools{display:flex;justify-content:space-between;align-items:center;gap:14px;margin:14px 0 10px;flex-wrap:wrap}
+.leave-dashboard-filter-label{display:flex;flex-direction:column;gap:3px;color:#29463b}
+.leave-dashboard-filter-label small{font-size:11px;color:#7c8982}
+.leave-dashboard-search{display:flex;align-items:center;gap:9px;min-width:min(360px,100%);padding:9px 12px;background:#fff;border:1px solid #dce5e0;border-radius:10px;color:#718078}
+.leave-dashboard-search input{width:100%;min-width:0;border:0;outline:0;background:transparent;color:#29463b;font:inherit;font-size:13px}
+.leave-dashboard-search button{padding:4px 7px;font-size:11px}
+.leave-dashboard-empty{padding:22px;text-align:center;color:#7c8982;font-size:13px;background:#fff}
+.leave-dashboard-table-wrap .leave-balance-available{color:#176b50;font-weight:700}
+@media(max-width:650px){.leave-dashboard-list-tools{align-items:stretch}.leave-dashboard-search{min-width:0;width:100%}.leave-dashboard-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
