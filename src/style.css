@@ -2531,3 +2531,7 @@ input:focus,select:focus,textarea:focus{
 .leave-dashboard-table-wrap td.name-cell{min-width:190px}
 @media(max-width:900px){.leave-dashboard-summary{grid-template-columns:repeat(3,minmax(0,1fr))}.topbar{flex-wrap:wrap}}
 @media(max-width:560px){.leave-dashboard-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.topbar .header-actions{width:100%;justify-content:flex-start;flex-wrap:wrap}}
+
+
+/* Sticky organization-wide monthly register totals */
+.monthly-grand-total td{position:sticky;bottom:0;background:#dcebe0!important;color:#173f2b;font-weight:800;border-top:2px solid #557b62;z-index:2}.monthly-grand-total td:first-child{position:sticky;left:0;z-index:4;text-align:left}.monthly-grand-total td:nth-child(2){background:#dcebe0!important}
