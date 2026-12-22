@@ -204,6 +204,8 @@ export default function App({profile,initialTab="month"}:{profile:Profile;initia
   const [leaveReportLoading,setLeaveReportLoading]=useState(false);
   const [leaveDashboardYear,setLeaveDashboardYear]=useState(new Date().getFullYear());
   const [leaveDashboardAttendance,setLeaveDashboardAttendance]=useState<Attendance[]>([]);
+  const [leaveDashboardOvertime,setLeaveDashboardOvertime]=useState<OvertimeEntry[]>([]);
+  const [leaveDashboardError,setLeaveDashboardError]=useState("");
   const [leaveDashboardLoading,setLeaveDashboardLoading]=useState(false);
   const [leaveDashboardSort,setLeaveDashboardSort]=useState("casual-used");
   const [leaveDashboardOrder,setLeaveDashboardOrder]=useState("desc");
@@ -303,12 +305,12 @@ export default function App({profile,initialTab="month"}:{profile:Profile;initia
       const records=leaveDashboardAttendance.filter(row=>row.employee_id===employee.id&&row.attendance_date>=start&&row.attendance_date<=end);
       const casualHours=casualLeaveHours(records),officialHours=officialLeaveHours(records),sickHours=sickLeaveHours(records);
       const presentDays=records.reduce((sum,row)=>sum+presentDayValue(row.status),0);
-      const otHours=overtimeEntries.filter(row=>row.employee_id===employee.id&&row.overtime_date>=start&&row.overtime_date<=end).reduce((sum,row)=>sum+Number(row.hours||0),0);
+      const otHours=leaveDashboardOvertime.filter(row=>row.employee_id===employee.id&&row.overtime_date>=start&&row.overtime_date<=end).reduce((sum,row)=>sum+Number(row.hours||0),0);
       return {employee,casualHours,casualLeft:Math.max(0,80-casualHours),officialHours,sickHours,presentDays,otHours,records};
     });
     const value=(row:typeof rows[number])=>leaveDashboardSort==="casual-left"?row.casualLeft:leaveDashboardSort==="official"?row.officialHours:leaveDashboardSort==="present"?row.presentDays:leaveDashboardSort==="overtime"?row.otHours:row.casualHours;
     return rows.sort((a,b)=>{const delta=value(a)-value(b);return (leaveDashboardOrder==="asc"?delta:-delta)||a.employee.full_name.localeCompare(b.employee.full_name);});
-  },[employees,leaveDashboardAttendance,overtimeEntries,leaveDashboardYear,leaveDashboardSort,leaveDashboardOrder]);
+  },[employees,leaveDashboardAttendance,leaveDashboardOvertime,leaveDashboardYear,leaveDashboardSort,leaveDashboardOrder]);
   const selectedEmployeeRow=employeeMap.get(selectedEmployee);
   const activeProfileEmployeeId=canSeeAll?selectedProfileEmployeeId:profile.employee_id||"";
   const activeProfileEmployee=employeeMap.get(activeProfileEmployeeId);
@@ -431,18 +433,30 @@ export default function App({profile,initialTab="month"}:{profile:Profile;initia
     if(tab!=="leave-dashboard"||!canSeeAll)return;
     let cancelled=false;
     const start=String(leaveDashboardYear)+"-01-01",end=String(leaveDashboardYear)+"-12-31";
+    const fetchYear=async<T,>(table:string,select:string,dateColumn:string):Promise<T[]>=>{
+      const first=await supabase.from(table).select(select,{count:"exact"}).gte(dateColumn,start).lte(dateColumn,end).order(dateColumn).order("employee_id").range(0,999);
+      if(first.error)throw first.error;
+      const rows=[...((first.data||[]) as T[])];
+      const total=first.count??rows.length;
+      if(total<=1000)return rows;
+      const offsets=Array.from({length:Math.ceil(total/1000)-1},(_,i)=>(i+1)*1000);
+      const pages=await Promise.all(offsets.map(offset=>supabase.from(table).select(select).gte(dateColumn,start).lte(dateColumn,end).order(dateColumn).order("employee_id").range(offset,offset+999)));
+      const failed=pages.find(page=>page.error);
+      if(failed?.error)throw failed.error;
+      for(const page of pages)rows.push(...((page.data||[]) as T[]));
+      return rows;
+    };
     const loadYear=async()=>{
-      setLeaveDashboardLoading(true);setLeaveDashboardAttendance([]);
+      setLeaveDashboardLoading(true);setLeaveDashboardError("");setLeaveDashboardAttendance([]);setLeaveDashboardOvertime([]);
       try{
-        let rows:Attendance[]=[];
-        for(let offset=0;;offset+=1000){
-          const page=await supabase.from("attendance").select("id,employee_id,attendance_date,status,note").eq("organization_id",profile.organization_id).gte("attendance_date",start).lte("attendance_date",end).order("attendance_date").range(offset,offset+999);
-          if(page.error)throw page.error;
-          const part=(page.data||[]) as Attendance[];rows=rows.concat(part);if(part.length<1000)break;
-        }
-        if(!cancelled)setLeaveDashboardAttendance(rows);
-      }catch(error){if(!cancelled)message("Annual Leave Dashboard: "+(error instanceof Error?error.message:"Unable to load annual records."),true);}
-      finally{if(!cancelled)setLeaveDashboardLoading(false);}
+        const [attendanceRows,otRows]=await Promise.all([
+          fetchYear<Attendance>("attendance","id,employee_id,attendance_date,status,note","attendance_date"),
+          fetchYear<OvertimeEntry>("overtime_entries","id,employee_id,overtime_date,hours","overtime_date")
+        ]);
+        if(!cancelled){setLeaveDashboardAttendance(attendanceRows);setLeaveDashboardOvertime(otRows);}
+      }catch(error){
+        if(!cancelled)setLeaveDashboardError(error&&typeof error==="object"&&"message" in error?String((error as {message?:unknown}).message||"Unable to load annual records."):"Unable to load annual records.");
+      }finally{if(!cancelled)setLeaveDashboardLoading(false);}
     };
     void loadYear();
     return ()=>{cancelled=true;};
@@ -1071,7 +1085,7 @@ export default function App({profile,initialTab="month"}:{profile:Profile;initia
           <Field label="Emergency Contact"><input value={employeeForm.emergency_contact||""} onChange={e=>setEmployeeForm({...employeeForm,emergency_contact:e.target.value})}/></Field>
         </div><label className="checkline"><input type="checkbox" checked={employeeForm.is_active!==false} onChange={e=>setEmployeeForm({...employeeForm,is_active:e.target.checked})}/> Active Employee</label><div className="modal-actions"><button type="button" onClick={()=>setShowEmployeeForm(false)}>Cancel</button><button className="primary" disabled={busy}>Save</button></div></form></div>}
       </>}
-      {tab==="leave-dashboard"&&canSeeAll&&<section className="leave-dashboard-page"><div className="panel"><div className="leave-report-heading"><div><h3>Annual Leave & Attendance Dashboard</h3><p className="muted">Yearly employee-wise C/L, O/L, S/L, Present and OT records. C/L allowance is currently calculated using the existing 80-hour (10-day) rule.</p></div><div className="leave-report-filters"><Field label="Year"><select value={leaveDashboardYear} onChange={e=>setLeaveDashboardYear(Number(e.target.value))}>{Array.from({length:15},(_,i)=>new Date().getFullYear()-7+i).map(y=><option key={y} value={y}>{y}</option>)}</select></Field><Field label="Sort by"><select value={leaveDashboardSort} onChange={e=>setLeaveDashboardSort(e.target.value)}><option value="casual-used">C/L Used</option><option value="casual-left">C/L Remaining</option><option value="official">O/L Used</option><option value="present">Present Days</option><option value="overtime">OT Hours</option></select></Field><Field label="Order"><select value={leaveDashboardOrder} onChange={e=>setLeaveDashboardOrder(e.target.value)}><option value="desc">High to Low</option><option value="asc">Low to High</option></select></Field></div></div><div className="leave-dashboard-summary"><div><span>Employees</span><b>{leaveDashboardRows.length}</b></div><div><span>C/L Exhausted</span><b className="danger-number">{leaveDashboardRows.filter(row=>row.casualLeft<=0).length}</b></div><div><span>Total C/L Used</span><b>{formatLeaveUnits(leaveDashboardRows.reduce((sum,row)=>sum+row.casualHours,0))}</b></div><div><span>Total O/L Used</span><b>{formatLeaveUnits(leaveDashboardRows.reduce((sum,row)=>sum+row.officialHours,0))}</b></div><div><span>Total Present</span><b>{formatLeaveUnits(leaveDashboardRows.reduce((sum,row)=>sum+row.presentDays*8,0))}</b></div><div><span>Total OT Hours</span><b>{leaveDashboardRows.reduce((sum,row)=>sum+row.otHours,0).toLocaleString("en-US")}</b></div></div><p className="leave-report-footnote">Red C/L status means the employee has used all 80 hours of the current C/L allowance. Half-day and short-leave entries are converted using the existing attendance rules.</p></div>{leaveDashboardLoading?<div className="panel muted">Loading annual employee records…</div>:<div className="table-wrap leave-dashboard-table-wrap"><table><thead><tr><th>Control No.</th><th>Employee</th><th>C/L Used</th><th>C/L Remaining</th><th>O/L Used</th><th>S/L Used</th><th>Present</th><th>OT Hours</th><th>Details</th></tr></thead><tbody>{leaveDashboardRows.map(row=><tr key={row.employee.id}><td>{row.employee.employee_code}</td><td className="name-cell">{row.employee.full_name}{row.casualLeft<=0&&<span className="cl-exhausted-badge">C/L শেষ</span>}<small>{row.employee.department||""}</small></td><td>{formatLeaveUnits(row.casualHours)}</td><td className={row.casualLeft<=0?"leave-balance-empty":""}>{formatLeaveUnits(row.casualLeft)}</td><td>{formatLeaveUnits(row.officialHours)}</td><td>{formatLeaveUnits(row.sickHours)}</td><td>{formatLeaveUnits(row.presentDays*8)}</td><td>{row.otHours.toLocaleString("en-US")}</td><td><small>{row.records.length} attendance records</small></td></tr>)}</tbody></table></div>}</section>}
+      {tab==="leave-dashboard"&&canSeeAll&&<section className="leave-dashboard-page"><div className="panel"><div className="leave-report-heading"><div><h3>Annual Leave & Attendance Dashboard</h3><p className="muted">Yearly employee-wise C/L, O/L, S/L, Present and OT records. C/L allowance is currently calculated using the existing 80-hour (10-day) rule.</p></div><div className="leave-report-filters"><Field label="Year"><select value={leaveDashboardYear} onChange={e=>setLeaveDashboardYear(Number(e.target.value))}>{Array.from({length:15},(_,i)=>new Date().getFullYear()-7+i).map(y=><option key={y} value={y}>{y}</option>)}</select></Field><Field label="Sort by"><select value={leaveDashboardSort} onChange={e=>setLeaveDashboardSort(e.target.value)}><option value="casual-used">C/L Used</option><option value="casual-left">C/L Remaining</option><option value="official">O/L Used</option><option value="present">Present Days</option><option value="overtime">OT Hours</option></select></Field><Field label="Order"><select value={leaveDashboardOrder} onChange={e=>setLeaveDashboardOrder(e.target.value)}><option value="desc">High to Low</option><option value="asc">Low to High</option></select></Field></div></div><div className="leave-dashboard-summary"><div><span>Employees</span><b>{leaveDashboardRows.length}</b></div><div><span>C/L Exhausted</span><b className="danger-number">{leaveDashboardRows.filter(row=>row.casualLeft<=0).length}</b></div><div><span>Total C/L Used</span><b>{formatLeaveUnits(leaveDashboardRows.reduce((sum,row)=>sum+row.casualHours,0))}</b></div><div><span>Total O/L Used</span><b>{formatLeaveUnits(leaveDashboardRows.reduce((sum,row)=>sum+row.officialHours,0))}</b></div><div><span>Total Present</span><b>{formatLeaveUnits(leaveDashboardRows.reduce((sum,row)=>sum+row.presentDays*8,0))}</b></div><div><span>Total OT Hours</span><b>{leaveDashboardRows.reduce((sum,row)=>sum+row.otHours,0).toLocaleString("en-US")}</b></div></div><p className="leave-report-footnote">Red C/L status means the employee has used all 80 hours of the current C/L allowance. Half-day and short-leave entries are converted using the existing attendance rules.</p></div>{leaveDashboardLoading?<div className="panel muted">Loading annual employee records…</div>:leaveDashboardError?<div className="panel notice error">Unable to load Annual Leave Dashboard: {leaveDashboardError} <button type="button" onClick={()=>setLeaveDashboardYear(value=>value)}>Retry by reselecting the year</button></div>:<div className="table-wrap leave-dashboard-table-wrap"><table><thead><tr><th>Control No.</th><th>Employee</th><th>C/L Used</th><th>C/L Remaining</th><th>O/L Used</th><th>S/L Used</th><th>Present</th><th>OT Hours</th><th>Details</th></tr></thead><tbody>{leaveDashboardRows.map(row=><tr key={row.employee.id}><td>{row.employee.employee_code}</td><td className="name-cell">{row.employee.full_name}{row.casualLeft<=0&&<span className="cl-exhausted-badge">C/L শেষ</span>}<small>{row.employee.department||""}</small></td><td>{formatLeaveUnits(row.casualHours)}</td><td className={row.casualLeft<=0?"leave-balance-empty":""}>{formatLeaveUnits(row.casualLeft)}</td><td>{formatLeaveUnits(row.officialHours)}</td><td>{formatLeaveUnits(row.sickHours)}</td><td>{formatLeaveUnits(row.presentDays*8)}</td><td>{row.otHours.toLocaleString("en-US")}</td><td><small>{row.records.length} attendance records</small></td></tr>)}</tbody></table></div>}</section>}
       {tab==="leave-report"&&canSeeAll&&<section className="leave-report-page">
         <div className="panel">
           <div className="leave-report-heading"><div><h3>Monthly Leave Dashboard</h3><p className="muted">Choose a year and month to review every employee’s leave dates, leave type and recorded reason. Present (P) and normal holidays are excluded.</p></div><div className="leave-report-filters">
