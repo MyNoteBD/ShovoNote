@@ -2631,3 +2631,26 @@ input:focus,select:focus,textarea:focus{
 .trainee-badge,.permanent-badge{display:inline-flex;align-items:center;margin-left:8px;padding:3px 8px;border-radius:999px;font-size:10px;font-weight:750;line-height:1.3;vertical-align:middle;letter-spacing:.02em}
 .trainee-badge{color:#92510b;background:#fff3d8;border:1px solid #f0d49a}
 .permanent-badge{color:#176548;background:#e8f5ed;border:1px solid #b9dfc8}
+
+
+/* Annual Calendar OT marker: overlay inside the existing cell without changing its dimensions. */
+.annual-calendar-day .annual-ot-hours{
+  position:absolute;
+  right:3px;
+  bottom:3px;
+  z-index:2;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  min-width:14px;
+  height:14px;
+  padding:0 3px;
+  border-radius:4px;
+  background:#dff3ec;
+  color:#146b50;
+  font-size:8px;
+  line-height:14px;
+  font-weight:850;
+  font-variant-numeric:tabular-nums;
+  pointer-events:none;
+}
