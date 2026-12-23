@@ -1868,19 +1868,22 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   border-color:#f1dfbf;
 }
 .calendar-day-number{
-  font-size:14px;
+  font-size:12px;
   font-weight:750;
   color:#2b4338;
   font-variant-numeric:tabular-nums;
 }
+.calendar-day-status{
+  transform:translateY(-4px);
+}
 .calendar-day-status .status-read{
   min-width:0;
-  padding:2px 5px;
-  font-size:10px;
+  padding:1px 4px;
+  font-size:9px;
 }
 .calendar-off-label{
   color:#b85b61;
-  font-size:9px;
+  font-size:8px;
   line-height:1;
   font-weight:750;
 }
@@ -1891,9 +1894,10 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   .annual-calendar-months .days{gap:3px}
   .annual-calendar-months .days>span{min-height:54px;font-size:12px;padding:4px 1px}
   .annual-calendar-months .days>span.weekday-label{min-height:24px;font-size:9px}
-  .calendar-day-number{font-size:12px}
-  .calendar-day-status .status-read{font-size:9px;padding:2px 3px}
-  .calendar-off-label{font-size:8px}
+  .calendar-day-number{font-size:11px}
+  .calendar-day-status{transform:translateY(-4px)}
+  .calendar-day-status .status-read{font-size:8px;padding:1px 3px}
+  .calendar-off-label{font-size:7px}
 }
 @media print{
   .annual-calendar-months .mini-month{break-inside:avoid}
@@ -2642,16 +2646,16 @@ input:focus,select:focus,textarea:focus{
   display:inline-flex;
   align-items:center;
   justify-content:center;
-  min-width:27px;
-  height:16px;
-  padding:0 5px;
+  min-width:24px;
+  height:14px;
+  padding:0 4px;
   border:1px solid #9cc9ed;
   border-radius:999px;
   background:#e8f3ff;
   color:#145b91;
-  font-size:8px;
-  line-height:14px;
-  font-weight:900;
+  font-size:7px;
+  line-height:12px;
+  font-weight:850;
   letter-spacing:.01em;
   white-space:nowrap;
   font-variant-numeric:tabular-nums;
