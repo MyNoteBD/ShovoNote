@@ -729,7 +729,7 @@ export default function App({profile,initialTab="month"}:{profile:Profile;initia
     const body=roster.map(emp=>{
       const records=days.map(d=>{const date=dateKey(new Date(year,month.getMonth(),d));const status=lookup.get(emp.id+"|"+date)?.status||"";return {date,status};});
       const present=records.reduce((sum,x)=>sum+presentDayValue(x.status),0);
-      const casualHours=casualLeaveHours(clEligibleRecords(emp,records));
+      const casualHours=casualLeaveHours(clEligibleRecords(emp,attendance.filter(a=>a.employee_id===emp.id&&a.attendance_date>=first&&a.attendance_date<=last)));
       const casual=formatLeaveUnits(casualHours);
       const official=formatLeaveUnits(officialLeaveHours(records));
       const sick=formatLeaveUnits(sickLeaveHours(records));
@@ -766,7 +766,7 @@ export default function App({profile,initialTab="month"}:{profile:Profile;initia
     for(const emp of roster){
       const records=days.map(d=>{const date=dateKey(new Date(year,month.getMonth(),d));return {date,status:lookup.get(emp.id+"|"+date)?.status||""};});
       const present=records.reduce((sum,x)=>sum+presentDayValue(x.status),0);
-      const casualHours=casualLeaveHours(clEligibleRecords(emp,records));
+      const casualHours=casualLeaveHours(clEligibleRecords(emp,attendance.filter(a=>a.employee_id===emp.id&&a.attendance_date>=first&&a.attendance_date<=last)));
       const officialHours=officialLeaveHours(records);
       const sick=formatLeaveUnits(sickLeaveHours(records));
       const otherLeave=formatLeaveUnits(otherLeaveHours(records));
