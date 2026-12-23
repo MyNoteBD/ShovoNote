@@ -1911,7 +1911,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 @media (max-width:650px){
   .annual-calendar-months{grid-template-columns:minmax(0,1fr)!important}
 }
-.annual-calendar-months .days>span{min-height:74px;gap:3px}
+.annual-calendar-months .days>span{min-height:74px;gap:6px}
+.annual-calendar-months .annual-calendar-day{padding:4px 2px 19px!important}
 .annual-calendar-months .calendar-day-status .half-status{
   display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;gap:0
 }
@@ -1925,6 +1926,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 }
 @media(max-width:650px){
   .annual-calendar-months .days>span{min-height:58px}
+  .annual-calendar-months .annual-calendar-day{padding:3px 1px 17px!important}
   .annual-calendar-months .calendar-day-note{font-size:8px}
 }
 
@@ -2646,19 +2648,19 @@ input:focus,select:focus,textarea:focus{
   display:inline-flex;
   align-items:center;
   justify-content:center;
-  min-width:24px;
-  height:14px;
+  min-width:25px;
+  height:15px;
   padding:0 4px;
-  border:1px solid #9cc9ed;
-  border-radius:999px;
-  background:#e8f3ff;
-  color:#145b91;
-  font-size:7px;
-  line-height:12px;
-  font-weight:850;
-  letter-spacing:.01em;
+  border:1px solid #86bce8;
+  border-radius:6px;
+  background:#e2f1ff;
+  color:#104f82;
+  font-size:8px;
+  line-height:13px;
+  font-weight:900;
+  letter-spacing:.02em;
   white-space:nowrap;
   font-variant-numeric:tabular-nums;
-  box-shadow:0 1px 2px rgba(20,65,105,.12);
+  box-shadow:0 1px 3px rgba(20,65,105,.18);
   pointer-events:none;
 }
