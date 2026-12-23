@@ -577,6 +577,59 @@ export default function App({profile,initialTab="month"}:{profile:Profile;initia
       document.removeEventListener("visibilitychange",onVisibility);
     };
   },[profile.user_id]);
+  const tabScrollFirstRun=useRef(true);
+  useEffect(()=>{
+    const key="shovonote:scroll-position:"+profile.user_id+":"+tab;
+    let frame=0;
+    let restoreFrame=0;
+    let restoring=true;
+    let userMoved=false;
+    const save=()=>{
+      if(restoring)return;
+      try{localStorage.setItem(key,String(window.scrollY));}catch{}
+    };
+    const onScroll=()=>{
+      if(restoring||frame)return;
+      frame=window.requestAnimationFrame(()=>{frame=0;save();});
+    };
+    const cancelRestoreOnInput=()=>{
+      userMoved=true;
+      if(restoreFrame){window.cancelAnimationFrame(restoreFrame);restoreFrame=0;}
+      restoring=false;
+    };
+    const restore=()=>{
+      if(tabScrollFirstRun.current){tabScrollFirstRun.current=false;restoring=false;return;}
+      let target=0;
+      try{target=Number(localStorage.getItem(key)||0);}catch{}
+      if(!Number.isFinite(target)||target<=0){restoring=false;return;}
+      restoreFrame=window.requestAnimationFrame(()=>{
+        restoreFrame=window.requestAnimationFrame(()=>{
+          if(!userMoved&&document.visibilityState==="visible"){
+            window.scrollTo({top:target,behavior:"instant"});
+          }
+          restoring=false;
+          restoreFrame=0;
+        });
+      });
+    };
+    restore();
+    window.addEventListener("scroll",onScroll,{passive:true});
+    window.addEventListener("wheel",cancelRestoreOnInput,{passive:true,once:true});
+    window.addEventListener("touchstart",cancelRestoreOnInput,{passive:true,once:true});
+    window.addEventListener("pointerdown",cancelRestoreOnInput,{passive:true,once:true});
+    window.addEventListener("keydown",cancelRestoreOnInput,{once:true});
+    return ()=>{
+      if(frame)window.cancelAnimationFrame(frame);
+      if(restoreFrame)window.cancelAnimationFrame(restoreFrame);
+      restoring=false;
+      save();
+      window.removeEventListener("scroll",onScroll);
+      window.removeEventListener("wheel",cancelRestoreOnInput);
+      window.removeEventListener("touchstart",cancelRestoreOnInput);
+      window.removeEventListener("pointerdown",cancelRestoreOnInput);
+      window.removeEventListener("keydown",cancelRestoreOnInput);
+    };
+  },[tab,profile.user_id]);
   const skipInitialScrollEffect=useRef(true);
   useEffect(()=>{
     if(skipInitialScrollEffect.current){skipInitialScrollEffect.current=false;return;}
