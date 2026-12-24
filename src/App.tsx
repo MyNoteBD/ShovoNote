@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode, FormEvent, CSSProperties } from "react";
 import { supabase } from "./supabase";
-import { renderMonthlyRegisterHtml } from "./monthlyRegisterHtml";
+import { renderMonthlyRegisterHtml } from "./monthlyRegisterHtmlRenderer.js";
 // The XLSX compressor is loaded only when an export is requested.
 import type { Profile } from "./AuthGate";
 import PersonalWorkspace from "./PersonalWorkspace";
