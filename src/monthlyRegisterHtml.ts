@@ -4,7 +4,7 @@ export type RegisterEmployee = {
   full_name?: string | null;
   department?: string | null;
   is_active?: boolean;
-  employment_status?: string | null;
+  employment_status: string;
   permanent_effective_date?: string | null;
 };
 
