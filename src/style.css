@@ -2664,3 +2664,10 @@ input:focus,select:focus,textarea:focus{
   box-shadow:0 1px 3px rgba(20,65,105,.18);
   pointer-events:none;
 }
+
+
+/* Leave approval rejection state */
+.approval-summary span:nth-child(2) b{color:#a53e30}
+.leave-approval-row .reject{background:#fff0ee!important;color:#a53e30!important;border:1px solid #e9b8ae!important}
+.leave-proof-mark.rejected{color:#a53e30!important;background:#fff0ee!important;border-color:#e9b8ae!important}
+.leave-approval-row .actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
