@@ -1128,7 +1128,7 @@ button.note-open{
   gap:10px;
   margin-top:12px;
 }
-.approval-summary span{
+.approval-summary button{display:inline-flex;align-items:center;gap:5px;padding:7px 11px;border:1px solid #dce7df;border-radius:9px;background:#f8fbf9;color:inherit;font:inherit;font-size:12px;cursor:pointer;transition:background .15s,border-color .15s,box-shadow .15s}\n.approval-summary button:hover{border-color:#8fb6a0;background:#eef7f1}\n.approval-summary button.active{border-color:#247a55;background:#e4f3e9;box-shadow:inset 0 0 0 1px #247a55}\n.approval-summary button:focus-visible{outline:2px solid #247a55;outline-offset:2px}\n.approval-summary button:first-child b{color:#b4232f}\n.approval-summary button:nth-child(2) b{color:#b4232f}\n.approval-summary button:last-child b{color:#176b50}\n.approval-summary span{
   display:inline-flex;
   align-items:center;
   gap:5px;
@@ -1161,7 +1161,7 @@ button.note-open{
 @media(max-width:650px){
   .leave-approval-row{align-items:flex-start}
   .leave-approval-row .actions{margin-left:auto}
-  .approval-summary span{padding:6px 9px;font-size:11px}
+  .approval-summary button{padding:6px 9px;font-size:11px}\n  .approval-summary span{padding:6px 9px;font-size:11px}
 }
 
 
