@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode, FormEvent, CSSProperties } from "react";
 import { supabase } from "./supabase";
+import { renderMonthlyRegisterHtml } from "./monthlyRegisterHtml";
 // The XLSX compressor is loaded only when an export is requested.
 import type { Profile } from "./AuthGate";
 import PersonalWorkspace from "./PersonalWorkspace";
@@ -770,47 +771,13 @@ export default function App({profile,initialTab="month"}:{profile:Profile;initia
     await load();setBusy(false);
   }
   function monthlyRegisterHtml(){
-    const roster=sortEmployees(employees.filter(e=>e.is_active&&(!profile.employee_id||canSeeAll||e.id===profile.employee_id)));
-    const esc=(value:unknown)=>String(value??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;");
-    const statusStyle=(status:string,date:string)=>{
-      if(!status)return new Date(date+"T00:00:00").getDay()===5?"background:#f1f2f2;color:#777;":"";
-      if(status==="H"||status==="W/O"||status==="L/L")return "background:#fde9e9;color:#a23b42;font-weight:bold;";
-      if(["P1","P2","C/L","C/L2","O/L","O/L2","S/L","H/L","LL/2"].includes(status))return "background:#fff1d8;color:#805b1c;font-weight:bold;";
-      if(PRESENT_STATUSES.includes(status))return "background:#e8f4eb;color:#1c6545;font-weight:bold;";
-      if(status==="A"||status==="A2")return "background:#fce9e6;color:#a13b2d;font-weight:bold;";
-      return "background:#f0f3f1;color:#53645b;font-weight:bold;";
-    };
-    const dayHeaders=days.map(d=>{const date=dateKey(new Date(year,month.getMonth(),d));return '<th class="day"><span>'+weekday(date)+'</span><b>'+d+'</b></th>';}).join("");
-    const body=roster.map(emp=>{
-      const records=days.map(d=>{const date=dateKey(new Date(year,month.getMonth(),d));const status=lookup.get(emp.id+"|"+date)?.status||"";return {date,status};});
-      const present=records.reduce((sum,x)=>sum+presentDayValue(x.status),0);
-      const casualHours=casualLeaveHours(clEligibleRecords(emp,attendance.filter(a=>a.employee_id===emp.id&&a.attendance_date>=first&&a.attendance_date<=last)));
-      const casual=formatLeaveUnits(casualHours);
-      const official=formatLeaveUnits(officialLeaveHours(records));
-      const sick=formatLeaveUnits(sickLeaveHours(records));
-      const otherLeave=formatLeaveUnits(otherLeaveHours(records));
-      const absent=records.reduce((sum,x)=>sum+absentDayValue(x.status),0);
-      const duty=records.reduce((sum,x)=>sum+(DUTY_HOURS[x.status]??0),0);
-      const ot=days.reduce((sum,d)=>sum+Number(overtimeLookup.get(emp.id+"|"+dateKey(new Date(year,month.getMonth(),d)))?.hours||0),0);
-      const cells=records.map(x=>'<td class="mark" style="'+statusStyle(x.status,x.date)+'">'+esc(x.status)+'</td>').join("");
-      return '<tr><td class="code">'+esc(emp.employee_code)+'</td><td class="employee">'+esc(emp.full_name)+'</td><td class="dept">'+esc(emp.department||"")+'</td>'+cells+
-        '<td class="total">'+formatDays(present)+'</td><td class="total">'+casual+'</td><td class="total">'+official+'</td><td class="total">'+sick+'</td><td class="total">'+otherLeave+'</td><td class="total">'+formatDays(absent)+'</td><td class="total">'+duty+'</td><td class="total">'+ot+'</td></tr>';
-    }).join("");
-    const dailyPresent=days.map(d=>{const date=dateKey(new Date(year,month.getMonth(),d));return '<td class="mark total">'+formatDays(roster.reduce((sum,emp)=>sum+presentDayValue(lookup.get(emp.id+"|"+date)?.status||""),0))+'</td>';}).join("");
-    const grandRecords=roster.flatMap(emp=>days.map(d=>({status:lookup.get(emp.id+"|"+dateKey(new Date(year,month.getMonth(),d)))?.status||""})));
-    const grandPresent=grandRecords.reduce((sum,x)=>sum+presentDayValue(x.status),0);
-    const grandCasual=formatLeaveUnits(roster.reduce((sum,emp)=>sum+casualLeaveHours(clEligibleRecords(emp,attendance.filter(a=>a.employee_id===emp.id&&a.attendance_date>=first&&a.attendance_date<=last))),0));
-    const grandOfficial=formatLeaveUnits(officialLeaveHours(grandRecords));
-    const grandSick=formatLeaveUnits(sickLeaveHours(grandRecords));
-    const grandOther=formatLeaveUnits(otherLeaveHours(grandRecords));
-    const grandAbsent=formatDays(grandRecords.reduce((sum,x)=>sum+absentDayValue(x.status),0));
-    const grandDuty=grandRecords.reduce((sum,x)=>sum+(DUTY_HOURS[x.status]??0),0);
-    const grandOT=overtimeEntries.filter(x=>x.overtime_date>=first&&x.overtime_date<=last&&roster.some(e=>e.id===x.employee_id)).reduce((sum,x)=>sum+Number(x.hours||0),0);
-    const grandDailyPresent=days.map(d=>{const date=dateKey(new Date(year,month.getMonth(),d));return '<td class="mark total">'+formatDays(roster.reduce((sum,emp)=>sum+presentDayValue(lookup.get(emp.id+"|"+date)?.status||""),0))+'</td>';}).join("");
-    const grandFooter='<tr class="grand-total"><td colspan="3">GRAND TOTAL</td>'+grandDailyPresent+'<td>'+formatDays(grandPresent)+'</td><td>'+grandCasual+'</td><td>'+grandOfficial+'</td><td>'+grandSick+'</td><td>'+grandOther+'</td><td>'+grandAbsent+'</td><td>'+grandDuty+'</td><td>'+grandOT+'</td></tr>';
-    return '<!doctype html><html><head><meta charset="utf-8"><title>Attendance Register - '+MONTHS[month.getMonth()]+' '+year+'</title><style>'+
-      '@page{size:A3 landscape;margin:8mm}*{box-sizing:border-box}body{font-family:Arial,sans-serif;color:#1f3329;margin:0}h1{font-size:19px;text-align:center;margin:0 0 4px;letter-spacing:.5px}h2{font-size:14px;text-align:center;margin:0 0 5px;color:#315744}.meta{text-align:center;font-size:9px;margin-bottom:10px;color:#52685e}.summary{display:flex;justify-content:space-between;font-size:9px;margin:5px 0 8px}.register{width:100%;border-collapse:collapse;table-layout:fixed}.register th,.register td{border:1px solid #9eada4;padding:3px 2px;text-align:center;font-size:8px;line-height:1.15}.register thead th{background:#e8f0ea;color:#254a38;font-weight:bold}.register th.day{width:19px}.register th.day span{display:block;font-size:6px;color:#66796d}.register th.day b{display:block;font-size:8px}.register .code{width:42px;font-weight:bold}.register .employee{width:125px;text-align:left;padding-left:5px;font-weight:bold}.register .dept{width:58px}.register .mark{width:19px}.register .total{background:#f0f4f1;font-weight:bold;width:48px}.register tbody tr:nth-child(even){background:#fafcfb}.register tfoot td{background:#eaf1ec;font-weight:bold}.register tfoot tr.grand-total td{background:#dcebe0;color:#173f2b;border-top:2px solid #557b62;font-size:8px}.legend{font-size:8px;margin-top:8px;line-height:1.7}.legend b{margin-right:8px}.footnote{font-size:7px;color:#607268;margin-top:5px}@media screen{body{padding:16px}.register{min-width:1100px}.sheet{overflow:auto}}'+
-      '</style></head><body><h1>EMPLOYEE ATTENDANCE REGISTER</h1><h2>'+MONTHS[month.getMonth()].toUpperCase()+' '+year+'</h2><div class="meta">Monthly Attendance &amp; Duty Record · Snote</div><div class="summary"><span>Total Employees: <b>'+roster.length+'</b></span><span>Present Entries: <b>'+grandPresent+'</b></span><span>Total Duty Hours: <b>'+grandDuty+'</b></span><span>Total OT Hours: <b>'+grandOT+'</b></span></div><div class="sheet"><table class="register"><thead><tr><th rowspan="2">Control<br>No.</th><th rowspan="2">Employee Name</th><th rowspan="2">Dept.</th>'+days.map(d=>'<th class="day"><span>'+weekday(dateKey(new Date(year,month.getMonth(),d)))+'</span></th>').join("")+'<th rowspan="2">Present</th><th rowspan="2">C/L</th><th rowspan="2">O/L</th><th rowspan="2">S/L</th><th rowspan="2">Other Leave</th><th rowspan="2">Absent</th><th rowspan="2">Duty<br>Hrs</th><th rowspan="2">OT<br>Hrs</th></tr><tr>'+days.map(d=>'<th class="day"><b>'+d+'</b></th>').join("")+'</tr></thead><tbody>'+body+'</tbody><tfoot><tr><td colspan="3">Daily Present</td>'+dailyPresent+'<td colspan="8">Daily employee presence totals</td></tr>'+grandFooter+'</tfoot></table></div><div class="legend"><b>Status Legend:</b> P = Present · P1/P2 = Short Leave · A = Absent · C/L = Casual Leave · C/L2 = Half-day Casual Leave · O/L = Official Leave · O/L2 = Half-day Official Leave · S/L = Sick Leave · H = Holiday · W/O = Weekly Off · L/L = Compensatory Off · H/L = Half-day Leave · L/O = Lay Off</div><div class="footnote">Blank cells indicate no attendance entry. Duty hours are calculated from saved attendance statuses. OT hours are shown separately.</div></body></html>';
+    return renderMonthlyRegisterHtml({
+      employees,
+      attendance,
+      overtimeEntries,
+      month:first.slice(0,7),
+      employeeFilterId:profile.employee_id&&!canSeeAll?profile.employee_id:null
+    });
   }
   function exportMonthHtml(){downloadBlob(monthlyRegisterHtml(),"Attendance-"+first.slice(0,7)+".html","text/html;charset=utf-8");message("Monthly HTML register downloaded.");}
   async function exportMonthExcel(){
